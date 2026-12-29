@@ -20,12 +20,14 @@ static uint4 grey(float v){ int4 k=(int4)(v*255+.5f); if(k<0)k=0; if(k>255)k=255
 /* four pictures: 0 a round light, 1 what a window throws on the floor, 2 the air between, 3 rays */
 static int4 made; static int4 paint(void)
 {
-  uint4 *p=(uint4*)sub_463ff0(F*F*16); int4 x,y; if(!p)return 0;
+  uint4 *p=(uint4*)sub_463ff0(F*F*24); int4 x,y; if(!p)return 0;
   for(y=0;y<F;y++)for(x=0;x<F;x++){ float u=(x-127.5f)/126,v=(y-127.5f)/126,r=1-u*u-v*v,a=(x+.5f)/F,b=(y+.5f)/F,k; p[y*F*2+x]=grey(r>0?r*r:0);
     k=ramp(a,.03f,.13f)*ramp(1-a,.03f,.13f)*ramp(b,.03f,.16f)*ramp(1-b,.03f,.16f); { float m=a<.5f?.5f-a:a-.5f,n=b<.5f?.5f-b:b-.5f; k*=(.35f+.65f*ramp(m,.008f,.035f))*(.35f+.65f*ramp(n,.010f,.045f)); } p[y*F*2+F+x]=grey(k);
     p[(F+y)*F*2+x]=grey(ramp(a,.01f,.25f)*ramp(1-a,.01f,.25f)*ramp(b,0,.12f)*(1-ramp(b,.35f,.99f)));
     k=.5f+.25f*wave(a*3.0f)+.2f*wave(a*7.3f+.3f)+.12f*wave(a*13.1f+.7f); p[(F+y)*F*2+F+x]=grey((k<0?0:k)*ramp(a,.01f,.2f)*ramp(1-a,.01f,.2f)*(1-ramp(b,.15f,.98f))*ramp(b,0,.03f)); }
-  x=dlx_gs_image(TEX,p,F*2,F*2,F*2); PetzDelete(p); return x;
+  /* 4: the light through the open side of the circus tent, a triangle like the opening, lying on the ground */
+  for(y=0;y<F;y++)for(x=0;x<F*2;x++){ float a=(x+.5f)/F,b=(y+.5f)/F,t=(b-.04f)/.89f,s=.012f+.055f*(t<0?0:t),l=.022f+.954f*t,r=.936f+.040f*t; p[(F*2+y)*F*2+x]=grey(x>=F||t<0?0:ramp(a,l-s,l+s)*(1-ramp(a,r-s*.6f,r+s*.4f))*ramp(t,0,.03f)*(1-.55f*ramp(t,.1f,1))); }
+  x=dlx_gs_image(TEX,p,F*2,F*2,F*3); PetzDelete(p); return x;
 }
 void dlx_light_lost(void){ made=0; }
 static int4 on,kind,night,step; static uint4 day; static float now,GX,GY,amb[3],flash; 
@@ -102,7 +104,7 @@ void __cdecl dlx_light_shine(void)
   case H_HAUNTEDMANSION: { window_(215,35,360,235,250,470,210,150,70,1.1f);
 } break;
   case H_FANTASYCASTLEN: { static const int2 X[8]={-358,-112,-68,178,806,1048,1092,1332}; for(i=0;i<8;i++)glow(X[i],205,190,230,1,.62f,.26f,.42f*fire(i)); } break;
-  /* the circus has an opening, not a window: nothing falls on its floor */
+  case H_CIRCUS: { float c[3]; if(night)set(c,.40f,.56f,1,.60f); else set(c,1,.86f,.58f,.46f*(.95f+.05f*wave(now*.045f))); rect(4,-430,312,240,312,-430,570,240,570,c,0); } break;    /* the open side of the tent */
   case H_SNOWSCENE: if(night)glow(690,205,130,80,1,.68f,.30f,.9f*(.93f+.07f*fire(3))); break;
   case H_BEACH: if(night){ glow(706,125,70,48,1,.75f,.35f,.8f); } break;
   case H_ADOPTIONCENTER: if(night){ glow(372,300,210,130,1,.82f,.5f,.35f); flies(6,330,640); } break;

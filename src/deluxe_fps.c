@@ -100,7 +100,7 @@ static void add(int4 *s,int4 carried)
   e->paws[0]=e->shift=e->fresh=0; e->live=0;
   static int4 sunk; { extern int4 __cdecl dlx_floor_off(int4*); if(!carried)sunk=dlx_desk?dlx_floor_off(s):0; }          /* on the desktop: down onto the taskbar */
   e->s=s; for(i=0;i<4;i++)e->r[i]=s[0x50+i]+(i&1?sunk:0); e->carried=carried; e->held=s==*(int4**)A(0x66a094); e->ball=0; e->slot=e->pslot=-1; e->n=e->np=0;
-  e->dirty=s[0x4e]!=0||*(char*)(s+0x4f)||(stepno+nn)%16==0;            /* and now and then anyway: a change nobody told of */ e->have=0; e->shown=0;
+  e->dirty=s[0x4e]!=0||*(char*)(s+0x4f)||(stepno+nn)%16==0||s==*(int4**)A(0x66aacc)||*(int2*)((char*)s+0x3694)==1009||*(int2*)((char*)s+0x3694)==1001;     /* the doors tell nobody when they open; */ /* and now and then anyway: a change nobody told of */ e->have=0; e->shown=0;
   if(o){ e->have=1; for(i=0;i<4;i++){e->p[i]=o->r[i]+((i&1)?0:o->shift);e->d[i]=o->d[i];e->z[i]=o->z[i];} e->shown=o->shown; if(o->held!=e->held)e->have=o->held?0:1;
     { int4 dx=e->r[0]-e->p[0],dy=e->r[3]-e->p[3]; if(!e->held&&(dx>SKIP||dx<-SKIP||dy>SKIP||dy<-SKIP)){
         /* A long jump can cover more than SKIP in a single simulation

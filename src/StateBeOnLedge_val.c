@@ -18,13 +18,13 @@ static int4 rest_spot(int4 *l){
 }
 static struct{ int4 *p,n,same,sum; } sat[8];
 static int4 seat(int4 *p){ int4 i,j=-1; static int4 turn; for(i=0;i<8;i++){ if(sat[i].p==p)return i; if(!sat[i].p)j=i; } if(j<0)j=turn++&7; sat[j].p=p; sat[j].n=sat[j].same=sat[j].sum=0; return j; }
-static int4 stiff(int4 *p){ int4 k=seat(p),q=p[0x50]*3+p[0x51]*5+p[0x52]*7+p[0x53]*11; if(q!=sat[k].sum){ sat[k].sum=q; sat[k].same=0; } return ++sat[k].same>20*4; }    /* no movement at all for four seconds */
-static int4 dlx_ledge_pose(int4 *p){
+static int4 dlx_ledge_pose(int4 *p,int4 idle){
   int4 *l=(int4*)p[0x125a];
   if(!l || (int2)p[0x1240]!=-1 || p[0x12eb] || p[0x12e4]!=0)return 0;
   int4 pad=dlx_on_cushion(l),edge=dlx_window_edge(p);
+  if(pad&&!edge&&!idle)return 0;          /* only between two movements of the game's own: in the middle of one (landing!) the cat would stand still */
   if(pad&&!edge){                         /* the window sill is an ordinary ledge.  Now and then a cat that has looked around for a while takes a nap; never right after landing, there it stood still */
-    int4 k=seat(p); if(k<0||++sat[k].n<4||(((int4(__cdecl*)(void))(*(int4*)A(0x5a73a8)))()>>2)%100>=45)return 0;
+    int4 k=seat(p); if(k<0||++sat[k].n<3||(((int4(__cdecl*)(void))(*(int4*)A(0x5a73a8)))()>>2)%100>=45)return 0;
     sat[k].same=0;
   }
   if(!pad && !edge && !dlx_is_shelf(l))return 0;
@@ -261,15 +261,8 @@ void __thiscall StateBeOnLedge__Execute(int4 *this, int4 *a1, bool a2, bool a3)
     if(!bVar17 && rest_spot((int4*)this_00[0x125a]) &&
        !*(uint1*)(this_00+0x12e2) && (int2)this_00[0x1240]==-1 &&
        this_00!=*(int4**)A(0x66a094) && !this_00[0x12eb] &&
-       !stiff(this_00) && --this_00[0x12e4]>1000){
-      if(this_00[0x12e4]%30 || ScriptSprite__IsCued(this_00,0))
-        goto code_r0x00523e1b;
-      if(PetSprite__MapFromUAction(this_00,0x1ba)>=0){
-        PetSprite__PushUAction(this_00,0x1ba);
-        goto code_r0x00523e1b;
-      }
-      /* A breed without this idle action resumes its normal ledge state. */
-    }
+       --this_00[0x12e4]>1000);        /* the ledge goes on as always, so that the nap is played; what comes after each part of it is chosen below */
+    else
     this_00[0x12e4]=1;
   }
   if(this_00[0x12e4]>=100 && this_00[0x12e4]<=140){
@@ -277,10 +270,10 @@ void __thiscall StateBeOnLedge__Execute(int4 *this, int4 *a1, bool a2, bool a3)
       if(++this_00[0x12e4]>140){
         this_00[0x12e4]=0;
         dlx_let_cat_go(this_00);
+        goto code_r0x00523e1b;
       }
-      goto code_r0x00523e1b;
     }
-    this_00[0x12e4]=0;
+    else this_00[0x12e4]=0;
   }
   if (!bVar17) {
     Fudger__SetFudgerNow(this_00 + 0x78,this_00[0x12e3]);
@@ -337,6 +330,12 @@ code_r0x00522aed:
       ((int4(__attribute__((thiscall))*)(int4,int4,int4,int4))((int4)(*(code **)(*piVar11 + 0x298))))((int4)(piVar11),(int4)((int4 *)&piStack_80),(int4)((int4)pxStack_9c),(int4)(iStack_98));
     }
   }
+  if ((auStack_64[0] & 1) && !bVar17 && !*(uint1*)(this_00+0x12e2) && this_00[0x12e4]>=100){       /* DELUXE: sleeping on, or still hanging */
+    if(this_00[0x12e4]<=140) goto code_r0x00523e1b;
+    if(PetSprite__MapFromUAction(this_00,0x1ba)>=0){ PetSprite__PushUAction(this_00,0x1ba); goto code_r0x00523e1b; }
+    this_00[0x12e4]=1;
+  }
+  if ((auStack_64[0] & 1) && !bVar17 && !*(uint1*)(this_00+0x12e2) && dlx_on_cushion((int4*)this_00[0x125a]) && dlx_ledge_pose(this_00,1)) goto code_r0x00523e1b;   /* DELUXE: a movement is over: a nap on the window sill? */
   if ((auStack_64[0] & 1) == 0) {
 code_r0x0052370a:
     if (((bVar17) && (piVar11 = (int4 *)this_00[0x12eb], piVar11 != (int4 *)0x0)) &&
@@ -431,7 +430,7 @@ code_r0x0052370a:
       }
       if (!bVar17) {
         /* DELUXE: let queued interactions and planned departures take priority. */
-        if(!*(uint1*)(this_00+0x12e2) && dlx_ledge_pose(this_00))
+        if(!*(uint1*)(this_00+0x12e2) && dlx_ledge_pose(this_00,0))
           goto code_r0x005236f3;
         if (this_00[0x12eb] != 0) {
           iVar20 = ((int4(__attribute__((cdecl))*)(void))(*(int4*)A(0x5a73a8)))();
