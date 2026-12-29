@@ -242,7 +242,7 @@ static int tab24(int w,char *cls,char *label,int flags,int x,int y,int width,int
 #define PAGES 7
 #define GUESTS 18
 static int page; static unsigned char was[600];
-static int pageOf(int id){ if(id>=28800&&id<28880)return 3; if(id>=28725&&id<28730||id>=28735&&id<28743)return 1; if(id>=28730&&id<28735)return 0; if(id>=28770&&id<28790)return 4; if(id>=28940&&id<28999&&(id<28951||id>28953))return 6; for(unsigned i=0;i<sizeof(TABOF)/sizeof(TABOF[0]);i++)if(TABOF[i][0]==id)return TABOF[i][1]; return -1; }
+static int pageOf(int id){ if(id>=28800&&id<28880)return 3; if(id>=28725&&id<28730||id>=28735&&id<28745)return 1; if(id>=28730&&id<28735)return 0; if(id>=28770&&id<28790)return 4; if(id>=28940&&id<28999&&(id<28951||id>28953))return 6; for(unsigned i=0;i<sizeof(TABOF)/sizeof(TABOF[0]);i++)if(TABOF[i][0]==id)return TABOF[i][1]; return -1; }
 static void turn(int w,int p){
   Fn2 show=(Fn2)USER24("ShowWindow"),style=(Fn2)USER24("GetWindowLongA"); int n=0; static int known; page=p; if(known!=w){known=w;n=1;}
   int i=0; for(int c=((Fn2)IMPORT24(0x5a74f0))(w,5);c&&i<600;c=((Fn2)IMPORT24(0x5a74f0))(c,2),i++){
@@ -260,12 +260,12 @@ int dlx_settings_tabs(int w,int msg,int id){
       for(int k=0;k<GUESTS;k+=2){ int a=k/2%3,b=k/6,X=x+a*(gw+6),Y=top+b*gh;
         tab24(w,"BUTTON",dlx_guest_place(k),7,X,Y,gw,gh-4,28840+k);
         for(int q=0;q<2;q++){ tab24(w,"BUTTON",dlx_guest_label(k+q),0x10000|3,X+4+q*cw,Y+15,cw,gh-23,28800+k+q); ((Fn3)IMPORT24(0x5a75d0))(w,28800+k+q,dlx_guest_on(k+q)); } } }
-    { extern int4 __cdecl dlx_gpu_on(void),dlx_gpu_used(void); extern int4 dlx_gpu_state,dlx_gs_state; extern int4 __cdecl dlx_scene_wanted(void); int g[4]={82,113,254,177}; units(w,(int)g);
-      tab24(w,"BUTTON","Graphics",7,g[0],g[1],g[2]-g[0],g[3]-g[1]+22,28725); tab24(w,"BUTTON","Use the Graphics Card",0x10000|3,g[0]+11,g[1]+16,200,18,28726); ((Fn3)IMPORT24(0x5a75d0))(w,28726,dlx_gpu_on()!=0);
-      tab24(w,"STATIC",dlx_gpu_used()?dlx_gs_state>0&&dlx_scene_wanted()?"The card draws everything itself.":dlx_gs_state<0?"The card only shows the picture.":"The graphics card shows the picture.":dlx_gpu_on()&&dlx_gpu_state<0?"Not possible on this PC.":"The processor shows the picture.",0,g[0]+11,g[1]+103,240,16,28727); tab24(w,"BUTTON","Sharp Petz, Drawn by the Card",0x10000|3,g[0]+11,g[1]+37,220,18,28728); ((Fn3)IMPORT24(0x5a75d0))(w,28728,dlx_scene_wanted()!=0);
+    { extern int4 __cdecl dlx_gpu_on(void),dlx_gpu_used(void); extern int4 dlx_gpu_state,dlx_gs_state; extern int4 __cdecl dlx_scene_wanted(void); int hdnote; int g[4]={82,113,254,177}; units(w,(int)g);
+      { extern int4 __cdecl dlx_hd_found(void); hdnote=dlx_hd_found()?0:36; } tab24(w,"BUTTON","Graphics",7,g[0],g[1],g[2]-g[0],g[3]-g[1]+22+hdnote,28725); tab24(w,"BUTTON","Use the Graphics Card",0x10000|3,g[0]+11,g[1]+16,200,18,28726); ((Fn3)IMPORT24(0x5a75d0))(w,28726,dlx_gpu_on()!=0);
+      tab24(w,"STATIC",dlx_gpu_used()?dlx_gs_state>0&&dlx_scene_wanted()?"The card draws everything itself.":dlx_gs_state<0?"The card only shows the picture.":"The graphics card shows the picture.":dlx_gpu_on()&&dlx_gpu_state<0?"Not possible on this PC.":"The processor shows the picture.",0,g[0]+11,g[1]+103+hdnote,240,16,28727); tab24(w,"BUTTON","Sharp Petz, Drawn by the Card",0x10000|3,g[0]+11,g[1]+37,220,18,28728); ((Fn3)IMPORT24(0x5a75d0))(w,28728,dlx_scene_wanted()!=0);
       { extern int4 __cdecl dlx_toyz_sharp(void); tab24(w,"BUTTON","Sharp Toyz and Furniture",0x10000|3,g[0]+11,g[1]+58,240,18,28729); ((Fn3)IMPORT24(0x5a75d0))(w,28729,dlx_toyz_sharp()!=0); }
       { extern int4 __cdecl dlx_hd_wanted(void),dlx_res_get(void); extern int4 dlx_ui_size; static const char *RN[]={"Same as the Window","75 %","50 %","Original (768 Lines)"}; int q[4]={258,113,428,177},h,k; units(w,(int)q); q[0]+=3; q[2]+=6;
-        tab24(w,"BUTTON","HD Backgrounds",0x10000|3,g[0]+11,g[1]+79,150,18,28720+15); ((Fn3)IMPORT24(0x5a75d0))(w,28735,dlx_hd_wanted()!=0); { extern int4 __cdecl dlx_light_wanted(void); tab24(w,"BUTTON","Lighting",0x10000|3,g[0]+175,g[1]+79,74,18,28742); ((Fn3)IMPORT24(0x5a75d0))(w,28742,dlx_light_wanted()!=0); }
+        tab24(w,"BUTTON","HD Backgrounds",0x10000|3,g[0]+11,g[1]+79,150,18,28720+15); if(hdnote)tab24(w,"STATIC","Not installed: add your own room pictures. See Resource\\HD\\README.txt",0,g[0]+11,g[1]+103,g[2]-g[0]-16,34,28744); ((Fn3)IMPORT24(0x5a75d0))(w,28735,dlx_hd_wanted()!=0); { extern int4 __cdecl dlx_light_wanted(void); tab24(w,"BUTTON","Lighting",0x10000|3,g[0]+175,g[1]+79,74,18,28742); ((Fn3)IMPORT24(0x5a75d0))(w,28742,dlx_light_wanted()!=0); }
         tab24(w,"BUTTON","Resolution",7,q[0],q[1],q[2]-q[0],q[3]-q[1]+22,28736);
         tab24(w,"STATIC","Picture",0,q[0]+11,q[1]+24,70,16,28737); h=tab24(w,"COMBOBOX","",0x10000|3|0x200000,q[0]+84,q[1]+20,150,200,28738); for(k=0;k<4;k++)send(h,0x143,0,(int)RN[k]); send(h,0x14e,dlx_res_get(),0);
         static const char *UN[]={"Small","Normal","Large","Extra Large"}; tab24(w,"STATIC","Menu Size",0,q[0]+11,q[1]+54,70,16,28739); h=tab24(w,"COMBOBOX","",0x10000|3|0x200000,q[0]+84,q[1]+50,150,200,28740); for(k=0;k<4;k++)send(h,0x143,0,(int)UN[k]); send(h,0x14e,(dlx_ui_size-75)/25,0);

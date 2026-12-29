@@ -29,9 +29,13 @@ make -j4
 
 This gives `build/PetzDeluxe.exe`. Make a copy of your installed game folder, and put it there in place of `Petz 5.exe`, under the name `Petz 5.exe`. Back up your `Adopted Petz` folder first.
 
-### Not included
+Copy the `Resource` folder of this repository into the game folder too.
+
+### Not included: HD and wide backgrounds
 
 The wide and HD room pictures, the scenery of The Pond and The River, the deer and ducks, the small pictures of the guests and a few new toyz are made from the game's own art, so they are not here. Without them the game uses the original 2002 rooms with bars at the sides, and The Pond and The River open the Beach instead.
+
+You can add your own room pictures: one 3840 x 1536 picture per room, named after the room (`Kitchen.jpg`), in `Resource/HD`. The game takes the wide sides, night and rain from that one picture. [Resource/HD/README.txt](Resource/HD/README.txt) explains it.
 
 ## What is where
 

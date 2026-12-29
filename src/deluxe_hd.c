@@ -52,14 +52,36 @@ static int4 relight(const uint1 *bits,uint4 lo,uint4 hi,uint4 h)
     PetzDelete(lay); }
   return 1;
 }
+/* a room's picture may also have the name of the room: people who build the game themselves add their own pictures (Resource\HD\README.txt) */
+static const struct { uint4 h; const char *n; } NAMED[]={{H_FAMILYROOM,"Family Room"},{H_KITCHEN,"Kitchen"},{H_NURSERY,"Nursery"},{H_BACKYARD,"Back Yard"},{H_BEACH,"Beach"},{H_SNOWSCENE,"Snow Scene"},{H_WILDWEST,"Wild West"},{H_ADOPTIONCENTER,"Adoption Center"},{H_SALON,"Salon"},
+  {H_HAUNTEDMANSION,"Haunted Mansion"},{H_ASIANTEMPLE,"Asian Temple"},{H_ARABIA,"Arabia"},{H_CIRCUS,"Circus"},{H_FANTASYCASTLE,"Fantasy Castle"},{H_FANTASYCASTLEN,"Fantasy Castle Night"},{H_SOUTHSEAS,"South Seas"}};
+static int4 loadroom(uint4 h,uint4 *o){ uint4 i; if(load(hexa(h),".jpg",o))return 1; for(i=0;i<sizeof(NAMED)/sizeof(NAMED[0]);i++)if(NAMED[i].h==h)return load(NAMED[i].n,".jpg",o)||load(NAMED[i].n,".png",o); return 0; }
+/* is there any picture at all?  Settings tells how to add some if not */
+int4 __cdecl dlx_hd_found(void)
+{
+  static char d[600]; static const char *E[]={"*.jpg","*.png"}; int4 k,n,m,f,c=((F1)IAT(0x5a70d8))((int4)"kernel32.dll"); const char *s; F2 gp=(F2)IAT(0x5a7114); char p[600];
+  n=((F3)gp(c,(int4)"GetModuleFileNameA"))(0,(int4)p,500); while(n>0&&p[n-1]!='\\')n--; for(s="Resource\\HD\\";*s;)p[n++]=*s++;
+  for(k=0;k<2;k++){ for(m=n,s=E[k];*s;)p[m++]=*s++; p[m]=0; f=((F2)gp(c,(int4)"FindFirstFileA"))((int4)p,(int4)d); if(f!=-1){ ((F1)gp(c,(int4)"FindClose"))(f); return 1; } }
+  return 0;
+}
+/* no sides in Resource\Wide: they come out of the big picture.  The answer is laid out like the file there: left part and right part next to each other, last row first */
+uint1 *__cdecl dlx_hd_sides(uint4 h)
+{
+  int4 i,x,y,c,k=-1; uint4 day=h; uint1 *b; have=0; if(!hp)hp=(uint4*)sub_463ff0(W0*H0*16); if(!hp)return 0;
+  for(i=0;i<NLAY;i++)if(LAY[i].h==h){ k=i; day=LAY[i].day; }
+  if(!loadroom(day,hp)||!(b=(uint1*)sub_463ff0(54+3072*768)))return 0; *(int4*)(b+18)=1024; *(int4*)(b+22)=768;
+  for(y=0;y<768;y++)for(x=0;x<1024;x++){ int4 X=x<512?x:x+W0-1024; const uint4 *p=hp+y*2*W0*2+X*2,*q=p+W0*2; uint1 *o=b+54+(767-y)*3072+x*3; int4 r=y/60,l=X/60; if(r>12)r=12; if(l>31)l=31;
+    for(c=0;c<3;c++){ int4 v=((p[0]>>c*8&255)+(p[1]>>c*8&255)+(q[0]>>c*8&255)+(q[1]>>c*8&255)+2)>>2; if(k>=0){ v=v*LIT[k][(r*32+l)*3+c]>>7; if(v>255)v=255; } o[c]=v; } }
+  return b;
+}
 static void ready(const uint1 *bits,uint4 h){ if(!ref)ref=(uint1*)sub_463ff0(W0*H0*3); if(!ref)return; __builtin_memcpy(ref,bits,W0*H0*3); have=1; dlx_note("HD room",h>>1); }
 /* bits = the room as the game has it, 24 bit, last row first */
 void __cdecl dlx_hd_open(uint1 *bits,uint4 h)
 {
   int4 i; have=0; ispond=0; dlx_hd_fresh=1; if(!bits)return; if(!hp)hp=(uint4*)sub_463ff0(W0*H0*16); if(!hp)return;
   for(i=0;i<NLAY&&LAY[i].h!=h;i++);
-  if(i==NLAY){ if(load(hexa(h),".jpg",hp))ready(bits,h); }
-  else if(load(hexa(LAY[i].day),".jpg",hp)&&relight(bits,LAY[i].lo,LAY[i].hi,h))ready(bits,h);
+  if(i==NLAY){ if(loadroom(h,hp))ready(bits,h); }
+  else if(loadroom(LAY[i].day,hp)&&relight(bits,LAY[i].lo,LAY[i].hi,h))ready(bits,h);
 }
 /* the sky over the Pond and the River by night (1 = clear, 2 = clouds): the blue and the clouds between the trees become a night sky with
    stars and a moon.  The light (deluxe_light.c) makes the whole picture darker afterwards, so the colors here are brighter than they will look. */

@@ -15,3 +15,6 @@ __pycache__/
 *.iso
 *.pet
 /src/guestpics.bin
+# your own room pictures
+/Resource/HD/*
+!/Resource/HD/README.txt

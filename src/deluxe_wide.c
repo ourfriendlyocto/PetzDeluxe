@@ -49,7 +49,8 @@ void __cdecl dlx_wide_load(int4 *stage)
   { extern void __cdecl dlx_hd_close(void); dlx_hd_close(); } dlx_scene_hash=0;dlx_yard=0; /* DELUXE */ dlx_note("scene picture",dlx_on()); dlx_wide=0; if(p&&dlx_on()&&dlx_begin()&&p[5]==1024&&p[6]==768&&p[7]==3072){
     s=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(p,4))(p);
     h=fnv(s,3072*768,h); path(a,h,".jpg");
-    dlx_note("sides",h>>1); if(s&&(x=dlx_image(a,c),dlx_note("sides decoded",x),x)&&(b=readall(c,&n))&&n>=54+3072*768&&*(int4*)(b+18)==1024&&*(int4*)(b+22)==768){
+    dlx_note("sides",h>>1); { extern uint1 *__cdecl dlx_hd_sides(uint4); if(s&&(x=dlx_image(a,c),dlx_note("sides decoded",x),x))b=readall(c,&n); if(s&&!b&&(b=dlx_hd_sides(h)))n=54+3072*768; }
+    if(b&&n>=54+3072*768&&*(int4*)(b+18)==1024&&*(int4*)(b+22)==768){
       q=(int4*)sub_463ff0(0xac); q=(int4*)XDrawPort__ctor(q); XDrawPort__XInitPort(q,r,0x18,false,true,false);
       d=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(q,4))(q);
       /* the program's pictures lie upside down like the file, or not: look at how the port keeps them */
