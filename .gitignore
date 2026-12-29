@@ -1,0 +1,17 @@
+# taken from your own copy of the game by tools/setup.py: never commit these
+/data/petz5.dat
+/res/
+# builds and leftovers
+/build/
+/game/
+__pycache__/
+*.pyc
+*.exe
+*.dll
+*.env
+*.toy
+*.cat
+*.dog
+*.iso
+*.pet
+/src/guestpics.bin

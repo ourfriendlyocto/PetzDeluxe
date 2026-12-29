@@ -1,0 +1,10 @@
+LIBRARY "MSACM32.dll"
+EXPORTS
+"acmStreamPrepareHeader"
+"acmStreamUnprepareHeader"
+"acmStreamClose"
+"acmStreamConvert"
+"acmMetrics"
+"acmFormatSuggest"
+"acmStreamOpen"
+"acmStreamSize"
