@@ -1,5 +1,5 @@
 """mkpatch.py "Petz 5.exe of the disc" PetzDeluxe.exe OUT : what has to change in the 2002 program to get Deluxe (port/.../Disc.java puts it together).
-OUT contains the rebuilt program without the game's data. It is for your own use: don't put it on the internet without thinking about the Legal part of the README."""
+Build with empty guest pictures (setup.py makes them) before you share the result."""
 import sys,struct,gzip,hashlib
 a,b=(open(p,'rb').read() for p in sys.argv[1:3]); N=24; at={}
 for i in range(0,len(a)-N,8):

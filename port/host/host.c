@@ -69,6 +69,8 @@ static void hook_int(uc_engine *u,uint32_t no,void *x)
   case H_AUDIO: r=plat_audio((int16_t*)G(a[1]),a[2]); break; case H_FSBASE: fsbase(a[1]); break; case H_COPY: memmove(G(a[1]),G(a[2]),a[3]); break; case H_FILL: { uint32_t *d=(uint32_t*)G(a[1]),n=a[3],v=a[2]; while(n--)*d++=v; break; }
   case H_IMG: r=resolve((char*)G(a[1]),p,sizeof p)&&pic_open(p,(HImg*)G(a[2])); break; case H_IMGPIX: pic_get(a[1],a[2],G(a[3])); break; case H_IMGEND: pic_close(a[1]); break; case H_SCALE: { HScale *z=(HScale*)G(a[1]); pic_scale(G(z->dst),G(z->src),z); break; }
   case H_DRAW: gfx_draw(ram,(HDraw*)G(a[1])); break; case H_VIEW: gfx_view(ram,(HView*)G(a[1])); break;
+  case H_NEWCODE: { uc_err z=uc_ctl_remove_cache(uc,(uint64_t)a[1],(uint64_t)a[1]+a[2]); if(z)plat_log("forget: %s",uc_strerror(z)); break; }
+  case H_FREED: uc_ctl_remove_cache(uc,(uint64_t)a[1],(uint64_t)a[1]+a[2]); if(madvise(G(a[1]),a[2],MADV_DONTNEED))memset(G(a[1]),0,a[2]); break;
   case H_ROOM: r=plat_audio(0,0); break; case H_BLIT: { HBlit *z=(HBlit*)G(a[1]); int k; for(k=0;k<z->rows;k++)memmove(G(z->dst+k*z->dstride),G(z->src+k*z->sstride),z->bytes); break; }
   default: plat_log("unknown call %u",a[0]);
   }

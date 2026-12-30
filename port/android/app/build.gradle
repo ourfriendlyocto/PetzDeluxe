@@ -5,7 +5,12 @@ tasks.register('systemFiles', Copy) {
     from('../../system') { exclude 'README*' }
     into 'src/main/assets/system'
 }
-preBuild.dependsOn 'systemFiles'
+// the Deluxe program as changes to the one on the player's disc (tools/mkpatch.py)
+tasks.register('deluxeFiles', Copy) {
+    from('../../deluxe') { include '*.pat', 'extra.zip' }
+    into 'src/main/assets/extra'
+}
+preBuild.dependsOn 'systemFiles', 'deluxeFiles'
 
 android {
     namespace 'org.petzdeluxe.port'
@@ -31,7 +36,7 @@ android {
     }
     buildTypes { release { minifyEnabled false; signingConfig signingConfigs.port } }
     externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
-    androidResources { noCompress 'dll' }
+    androidResources { noCompress 'dll', 'pat', 'zip' }
     lint { abortOnError false; checkReleaseBuilds false }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

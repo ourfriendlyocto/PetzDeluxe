@@ -23,10 +23,10 @@ static void events(void)
 void sound_poll(void); void user_poll(void){ events(); sound_poll(); }
 static int timer(MSG *g,int take){ int i; u32 t=ticks(); static int from; for(i=0;i<64;i++){ int k=(from+i)&63; if(tm[k].used&&(int)(t-tm[k].due)>=0){ if(g){ g->hwnd=tm[k].w;g->message=0x113;g->wParam=tm[k].id;g->lParam=(LPARAM)tm[k].f;g->time=t; } if(take){ tm[k].due=t+tm[k].every; from=k+1; } return 1; } } return 0; }
 int user_waiting(void){ Wnd *w; events(); if(qn||quit||timer(0,0))return 1; for(w=wins;w;w=w->next)if(w->paint&&w->visible)return 1; return 0; }
-void sound_poll(void);
+void sound_poll(void); void reg_flush(int);
 static int next(MSG *g,HWND h,UINT lo,UINT hi,int take)
 {
-  int i,k; Wnd *w; static u32 at; events(); if(ticks()-at>=8){ at=ticks(); sound_poll(); } for(i=0;i<qn;i++){ MSG *m=&q[(qa+i)&511].m; if((h&&m->hwnd!=h)||((lo||hi)&&(m->message<lo||m->message>hi)))continue; *g=*m; if(take){ for(k=i;k>0;k--)q[(qa+k)&511]=q[(qa+k-1)&511]; qa++;qn--; } return 1; }
+  int i,k; Wnd *w; static u32 at; events(); if(ticks()-at>=8){ at=ticks(); sound_poll(); reg_flush(0); } for(i=0;i<qn;i++){ MSG *m=&q[(qa+i)&511].m; if((h&&m->hwnd!=h)||((lo||hi)&&(m->message<lo||m->message>hi)))continue; *g=*m; if(take){ for(k=i;k>0;k--)q[(qa+k)&511]=q[(qa+k-1)&511]; qa++;qn--; } return 1; }
   if(quit&&!h){ memset(g,0,sizeof *g); g->message=0x12;g->wParam=quitcode; if(take)quit=0; return 1; } if((!lo&&!hi)||(lo<=0xf&&hi>=0xf))for(w=wins;w;w=w->next)if(w->paint&&w->visible&&(!h||(HWND)w==h)){ memset(g,0,sizeof *g); g->hwnd=(HWND)w;g->message=0xf;g->time=ticks();g->pt.x=mx;g->pt.y=my; if(w!=mainw)w->paint=0; return 1; }
   if((!lo&&!hi)||(lo<=0x113&&hi>=0x113)){ memset(g,0,sizeof *g); if(timer(g,take)){ g->pt.x=mx;g->pt.y=my; return 1; } } return 0;
 }

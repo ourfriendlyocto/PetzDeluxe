@@ -13,7 +13,7 @@ Some of what it adds:
 
 ## You need your own copy of the game
 
-This repository has **no** game files in it: no pictures, sounds, breeds, toys, rooms, data tables or programs. You need the original Catz 5 / Dogz 5 (2002) disc. The build takes the data it needs out of your `Petz 5.exe`, and the finished program only runs inside an installed game folder.
+This repository has **no** game files in it: no pictures, sounds, breeds, toys, rooms, data tables or original programs. You need the original Catz 5 / Dogz 5 (2002) disc. The build takes the data it needs out of your `Petz 5.exe`, and the finished program only runs inside an installed game folder.
 
 Use the original file from the disc (8,679,424 bytes, SHA-1 `609e75ea89b44950343c4127432f5683d6a6b706`). Any other version is refused, because the addresses would not fit.
 
@@ -38,7 +38,7 @@ The wide and HD room pictures, the scenery of The Pond and The River, the deer a
 You can add your own room pictures: one 3840 x 1536 picture per room, named after the room (`Kitchen.jpg`), in `Resource/HD`. The game takes the wide sides, night and rain from that one picture. [Resource/HD/README.txt](Resource/HD/README.txt) explains it.
 
 ## Android and Linux (early test)
-`port/` runs the finished game without Windows, on 64-bit phones, tablets and Linux PCs. You bring your own Petz Deluxe folder (build 50 or newer).
+`port/` runs the finished game without Windows, on 64-bit phones, tablets and Linux PCs. On Android you only bring the `.iso` of your own disc; on Linux your own Petz Deluxe folder (build 50 or newer).
 The app is on the *Releases* page; how to use and build it: [port/README.md](port/README.md).
 
 ## What is where
