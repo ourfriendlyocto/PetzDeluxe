@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths: ['port/**', '.github/workflows/port.yml']
   workflow_dispatch:
+concurrency: { group: port, cancel-in-progress: true }
 permissions:
   contents: write
 jobs:
@@ -24,6 +25,7 @@ jobs:
         with: { name: PetzDeluxe-android, path: PetzDeluxe.apk }
   linux:
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686 libsdl2-dev cmake ninja-build
@@ -34,6 +36,7 @@ jobs:
         with: { name: PetzDeluxe-linux, path: PetzDeluxe-linux-x86_64.tar.gz }
   release:
     needs: [android, linux]
+    if: always() && (needs.android.result == 'success' || needs.linux.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -41,4 +44,4 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
           gh release view port > /dev/null 2>&1 || gh release create port --prerelease --title "Android and Linux (test builds)" --notes "The player only: no game files are inside. You need your own Petz Deluxe folder, build 50 or newer. How: port/README.md"
-          gh release upload port PetzDeluxe.apk PetzDeluxe-linux-x86_64.tar.gz --clobber
+          gh release upload port $(ls PetzDeluxe.apk PetzDeluxe-linux-x86_64.tar.gz 2>/dev/null) --clobber
