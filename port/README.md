@@ -5,9 +5,15 @@
 
 ## Android
 Needs a 64-bit phone or tablet with Android 7 or newer, and about twice the size of your game folder in free space while copying.
-1. On the PC, put the whole Petz Deluxe folder (the one with `Petz 5.exe` and `Resource`) into a `.zip` and copy it to the phone.
-2. Install `PetzDeluxe.apk` from the *Releases* page ("port") of this repository. Android asks whether you trust the source.
-3. Open it, choose *Add game files (.zip)*, pick the `.zip`, then *Play*.
+1. Install `PetzDeluxe.apk` from the *Releases* page ("port") of this repository. Android asks whether you trust the source.
+2. Copy the `.iso` of your own Catz 5 / Dogz 5 disc to the phone, choose *Add game disc (.iso)* and pick it. The app unpacks it by itself.
+3. Add the Deluxe program: *Add my petz or other files (.zip)* with a `.zip` that has your built `Petz 5.exe` and this repository's `Resource` folder in it.
+4. *Play*. Petz from your PC: add a `.zip` with your `Adopted Petz` folder.
+
+A `.zip` of the complete Petz Deluxe folder of your PC works instead of 2 and 3.
+
+To get an app for yourself that needs only the `.iso`: `python3 tools/mkpatch.py "Petz 5.exe of the disc" build/PetzDeluxe.exe port/android/app/src/main/assets/extra/deluxe.pat`
+(and optionally `extra.zip` with a `Resource` folder next to it), then build the app.
 
 | Finger | Mouse |
 |---|---|

@@ -29,7 +29,7 @@ import java.util.zip.ZipOutputStream;
 
 /** First page: the player's own game files come in here; nothing of the game is part of this app. */
 public class Main extends Activity {
-    private static final int ZIP = 1, FOLDER = 2, BACKUP = 3;
+    private static final int ZIP = 1, FOLDER = 2, BACKUP = 3, DISC = 4;
     private static final String[] MINE = {"Adopted Petz", "Item Layouts", "PetzPix", "Pictures", "Resource/Keys", "Phone"};
     private TextView text;
     private Button play, sharp;
@@ -65,7 +65,8 @@ public class Main extends Activity {
         text.setPadding(0, d / 2, 0, d / 2);
         l.addView(text);
         play = add(l, "Play", () -> startActivity(new Intent(this, Game.class)));
-        Button z = add(l, "Add game files (.zip)", () -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), ZIP));
+        Button i = add(l, "Add game disc (.iso)", () -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), DISC));
+        Button z = add(l, "Add my petz or other files (.zip)", () -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), ZIP));
         Button f = add(l, "Add game folder", () -> pick(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER));
         Button s = add(l, "Back up my petz", () -> pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, "Petz Deluxe backup.zip"), BACKUP));
         sharp = add(l, "", () -> {
@@ -73,7 +74,7 @@ public class Main extends Activity {
             getSharedPreferences("p", 0).edit().putInt("lines", n == 900 ? 1200 : n == 1200 ? 600 : n == 600 ? 768 : 900).apply();
             state(null);
         });
-        all = new Button[]{play, z, f, s, sharp};
+        all = new Button[]{play, i, z, f, s, sharp};
         ScrollView v = new ScrollView(this);
         v.setBackgroundColor(0xff0b3a66);
         v.setFillViewport(true);
@@ -81,6 +82,7 @@ public class Main extends Activity {
         setContentView(v);
         try { system(); } catch (IOException e) { state("Could not prepare the app: " + e.getMessage()); return; }
         state(null);
+        if (!busy && newer()) work("Updating Petz Deluxe ...", () -> { program(null); return null; });
     }
 
     private Button add(LinearLayout l, String name, Runnable r) {
@@ -106,14 +108,15 @@ public class Main extends Activity {
         sharp.setText("Picture: " + (n == 600 ? "fastest" : n == 768 ? "fast" : n == 900 ? "normal" : "sharpest"));
         text.setText(say != null ? say : ok
             ? "One finger is the mouse. Two fingers, or the hand button, are the right mouse button: that picks petz up.\nNew versions: add the update .zip here, your petz stay."
-            : "This app has no game files in it. On your PC, put your whole Petz Deluxe folder (build 50 or newer) into a .zip, copy it to this device and add it here.");
+            : bundled()
+            ? "Copy your Catz 5 / Dogz 5 disc image (.iso) to this device and choose \"Add game disc\". It needs about 700 MB of free space."
+            : "This app has no game files in it. Add your Catz 5 / Dogz 5 disc image (.iso), then the Petz Deluxe update .zip (build 50 or newer). A .zip of the whole Petz Deluxe folder from your PC works too.");
     }
 
     /** our own small files, out of the app */
     private void system() throws IOException {
         File d = systemFolder(this);
-        long made;
-        try { made = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime; } catch (Exception e) { made = 0; }
+        long made = made();
         if (d.isDirectory() && getSharedPreferences("p", 0).getLong("system", -1) == made) return;
         d.mkdirs();
         for (String n : getAssets().list("system")) try (InputStream i = getAssets().open("system/" + n)) { copy(i, new File(d, n)); }
@@ -175,34 +178,85 @@ public class Main extends Activity {
         super.onActivityResult(what, ok, r);
         if (ok != RESULT_OK || r == null || r.getData() == null || busy) return;
         Uri u = r.getData();
+        work(what == BACKUP ? "Writing the backup ..." : "Copying ...", () -> {
+            String end = null;
+            if (what == ZIP) { if (!zip(getContentResolver().openInputStream(u), getContentResolver().openInputStream(u))) end = "There is no Petz Deluxe folder in that .zip."; }
+            else if (what == FOLDER) tree(u, DocumentsContract.getTreeDocumentId(u), "", 0);
+            else if (what == DISC) disc(u);
+            else { backup(u); return "The backup is written. To put it back, add it like other files."; }
+            if (end == null && !complete()) end = what == DISC ? "The disc is unpacked. This app comes without the Petz Deluxe program: now add the Petz Deluxe update .zip (build 50 or newer)."
+                : "Copied " + count + " files, but \"Petz 5.exe\" or the Resource folder is still missing.";
+            return end;
+        });
+    }
+
+    private interface Job { String run() throws Exception; }
+    private void work(String say, Job j) {
         busy = true;
-        state(what == BACKUP ? "Writing the backup ..." : "Copying ...");
+        state(say);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         new Thread(() -> {
             String end;
-            try {
-                known.clear();
-                count = 0;
-                if (what == ZIP) end = zip(u) ? null : "There is no Petz Deluxe folder in that .zip.";
-                else if (what == FOLDER) { tree(u, DocumentsContract.getTreeDocumentId(u), "", 0); end = null; }
-                else { backup(u); end = "The backup is written. To put it back, add it like game files."; }
-                if (end == null && !complete()) end = "Copied " + count + " files, but \"Petz 5.exe\" or the Resource folder is still missing. Choose the folder that has both.";
-            } catch (Exception e) { end = "That did not work: " + e.getMessage(); }
-            String say = end;
-            runOnUiThread(() -> { busy = false; state(say); });
+            known.clear();
+            count = 0;
+            try { end = j.run(); } catch (Exception e) { end = "That did not work: " + e.getMessage(); }
+            String t = end;
+            runOnUiThread(() -> { busy = false; state(t); });
         }).start();
+    }
+
+    // ---- the disc ----
+    private boolean bundled() { try { return java.util.Arrays.asList(getAssets().list("extra")).contains("deluxe.pat"); } catch (IOException e) { return false; } }
+    private long made() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime; } catch (Exception e) { return 0; } }
+    private File original() { return new File(getFilesDir(), "disc.exe"); }
+    /** a newer app has a newer Deluxe in it; the 2002 program was kept to make it from */
+    private boolean newer() { return bundled() && original().exists() && complete() && getSharedPreferences("p", 0).getLong("program", -1) != made(); }
+
+    private void program(byte[] old) throws Exception {
+        if (old == null) try (InputStream i = new FileInputStream(original())) { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(Disc.EXE_SIZE); pour(i, o); old = o.toByteArray(); }
+        if (java.util.Arrays.asList(getAssets().list("extra")).contains("extra.zip")) zip(getAssets().open("extra/extra.zip"), getAssets().open("extra/extra.zip"));
+        byte[] made;
+        try (InputStream i = getAssets().open("extra/deluxe.pat")) { made = Disc.deluxe(old, i); }
+        try (OutputStream o = new FileOutputStream(place("Petz 5.exe"))) { o.write(made); }
+        getSharedPreferences("p", 0).edit().putLong("program", made()).apply();
+    }
+
+    private void disc(Uri u) throws Exception {
+        File copy = null;
+        try (android.os.ParcelFileDescriptor d = getContentResolver().openFileDescriptor(u, "r")) {
+            if (d == null) throw new IOException("the file can't be opened");
+            FileInputStream f = new FileInputStream(d.getFileDescriptor());
+            try { f.getChannel().position(1); }
+            catch (IOException e) {                                          // a file out of some cloud: only readable from start to end
+                copy = new File(getCacheDir(), "disc.iso");
+                try (InputStream i = getContentResolver().openInputStream(u)) { copy(i, copy); }
+                f = new FileInputStream(copy);
+            }
+            Disc c = new Disc(f.getChannel());
+            byte[] old = c.program();
+            c.install(new Disc.Target() {
+                @Override public File place(String p) throws IOException { return Main.this.place(p); }
+                @Override public void progress(int n, int all) { if (n % 10 == 0) runOnUiThread(() -> text.setText("Unpacking the disc ... " + n * 100 / all + " %")); }
+            });
+            for (String n : new String[]{"Adopted Petz", "Art Sprites", "Pictures", "PetzPix", "Resource/Downloads", "Resource/Keys", "Resource/Skinz"}) place(n).mkdirs();
+            if (bundled()) {
+                runOnUiThread(() -> text.setText("Adding Petz Deluxe ..."));
+                try (OutputStream o = new FileOutputStream(original())) { o.write(old); }
+                program(old);
+            }
+        } finally { if (copy != null) copy.delete(); }
     }
 
     private int count;
     private void counted() { if (++count % 25 == 0) { int n = count; runOnUiThread(() -> text.setText("Copying ... " + n + " files")); } }
 
-    private boolean zip(Uri u) throws IOException {
+    private boolean zip(InputStream look, InputStream take) throws IOException {
         String root = null;
-        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(getContentResolver().openInputStream(u), 1 << 16))) {
+        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(look, 1 << 16))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) { int k = start(e.getName()); if (k >= 0 && (root == null || k < root.length())) { root = e.getName().substring(0, k); if (k == 0) break; } }
         }
         if (root == null) return false;
-        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(getContentResolver().openInputStream(u), 1 << 16))) {
+        try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(take, 1 << 16))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 if (!e.getName().startsWith(root)) continue;
                 String n = e.getName().substring(root.length());
