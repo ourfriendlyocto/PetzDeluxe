@@ -60,6 +60,7 @@ static void scale(int4 x0,int4 y0,int4 x1,int4 y1)  /* part of the frame -> the 
 {
   int4 X0=(x0-1)*dw/dlx_w-1,X1=(x1+1)*dw/dlx_w+2,Y0=(y0-1)*dh/dlx_h-1,Y1=(y1+1)*dh/dlx_h+2,x,y; __m128i z=_mm_setzero_si128();
   if(X0<0)X0=0; if(Y0<0)Y0=0; if(X1>dw)X1=dw; if(Y1>dh)Y1=dh; if(X0>=X1||Y0>=Y1)return;
+  { static void (__cdecl *own)(int4*)=(void*)1; if(own==(void*)1)own=(void*)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"PetzNativeView"); if(own){ int4 q[12]={(int4)opx,(int4)spx,(int4)tx,(int4)wx,(int4)ty,(int4)wy,dw,dlx_w,X0,Y0,X1,Y1}; own(q); dlx_hd_draw(spx,opx,dw,dh,X0,Y0,X1,Y1); return; } }   /* port/: on phones the machine does this itself */
   { int4 s0=tx[X0]&~3,s1=tx[X1-1]+2; uint4 *prev=0; int4 pa=-1,pw=-1;
     for(y=Y0;y<Y1;y++){
       uint4 *o=opx+y*dw,*a=spx+ty[y]*dlx_w,*b=a+dlx_w,*src; int4 v=wy[y];
@@ -358,7 +359,7 @@ int4 __cdecl dlx_message(int4 *app,int4 w,uint4 msg,uint4 wp,int4 *l,int4 *res)
   if(dlx_desk&&(msg==0x24||msg==0x214||msg==0x21||msg==0x104||msg==0xf)){ if(msg==0x21){*res=3;return 1;} if(msg==0xf){int4 ps[16];((F2)IAT(0x5a752c))(w,(int4)ps);((F2)IAT(0x5a7530))(w,(int4)ps);return 1;} return msg!=0x104; }   /* never takes the keyboard away from what you work with */
   if(dlx_desk_message(w,msg,wp,*l))return 1;
   { extern int4 __cdecl dlx_dlg_open(void),dlx_dlg_modal(void),dlx_dlg_message(uint4,uint4,int4,int4),dlx_dlg_cursor(void); extern void __cdecl dlx_dlg_tick(void);      /* the game's dialogs (deluxe_dlg.c) */
-    if(msg==0xBF41){ dlx_dlg_tick(); return 1; } if(msg==0x113&&wp==0x3eb)dlx_dlg_tick();
+    if(msg==0xBF50){ extern void __cdecl dlx_autosave(void); if(running)dlx_autosave(); return 1; }  /* port/: the phone puts the game aside */ if(msg==0xBF41){ dlx_dlg_tick(); return 1; } if(msg==0x113&&wp==0x3eb)dlx_dlg_tick();
     if(dlx_dlg_modal()&&(msg==0x10||msg==0x112&&(wp&0xfff0)==0xf060))return 1; if(msg==0x20&&dlx_dlg_cursor()){ *res=1; return 1; }
     if(dlx_dlg_open()&&out&&((msg>=0x200&&msg<=0x20a)||msg==0x100||msg==0x102)){ int4 p[2]={(int2)*l,(int2)(*l>>16)},u[2],q[2]; if(msg==0x20a)o_s2c(w,(int4)p); u[0]=p[0];u[1]=p[1]; eye(); q[0]=back(p[0],vx,vw,dlx_w);q[1]=back(p[1],vy,vh,dlx_h); tolayer(u,q); if(msg==0x20a)wp=(int4)wp>>16<<16;
       if(msg==0x200)dlx_dlg_cursor(); if(dlx_dlg_message(msg,wp,q[0],q[1]))return 1; } }

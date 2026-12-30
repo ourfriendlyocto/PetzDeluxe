@@ -37,6 +37,10 @@ The wide and HD room pictures, the scenery of The Pond and The River, the deer a
 
 You can add your own room pictures: one 3840 x 1536 picture per room, named after the room (`Kitchen.jpg`), in `Resource/HD`. The game takes the wide sides, night and rain from that one picture. [Resource/HD/README.txt](Resource/HD/README.txt) explains it.
 
+## Android and Linux (early test)
+`port/` runs the finished game without Windows, on 64-bit phones, tablets and Linux PCs. You bring your own Petz Deluxe folder (build 50 or newer).
+The app is on the *Releases* page; how to use and build it: [port/README.md](port/README.md).
+
 ## What is where
 
 | Folder | What it is |

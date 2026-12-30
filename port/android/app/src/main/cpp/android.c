@@ -1,0 +1,38 @@
+/* PETZ DELUXE on Android: picture, fingers, keys and sound for host/host.c */
+#include <jni.h>
+#include <android/log.h>
+#include <android/native_window_jni.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "plat.h"
+static pthread_mutex_t mw=PTHREAD_MUTEX_INITIALIZER,me=PTHREAD_MUTEX_INITIALIZER,ma=PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t awake=PTHREAD_COND_INITIALIZER;
+static ANativeWindow *win; static int W=1280,H=720,paused; static uint32_t *last; static int lw,lh; static FILE *lf;
+static long now(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1000+t.tv_nsec/1000000; }
+void plat_log(const char *f,...){ char b[1200]; va_list a; va_start(a,f); vsnprintf(b,sizeof b,f,a); va_end(a); __android_log_write(ANDROID_LOG_INFO,"PetzDeluxe",b); if(lf){ fprintf(lf,"%s\n",b); fflush(lf); } }
+static void show(void)                                                  /* with mw held */
+{ ANativeWindow_Buffer b; int x,y; if(!win||!last)return; ANativeWindow_setBuffersGeometry(win,lw,lh,WINDOW_FORMAT_RGBX_8888); if(ANativeWindow_lock(win,&b,0))return;
+  for(y=0;y<lh&&y<b.height;y++){ uint32_t *d=(uint32_t*)b.bits+(size_t)y*b.stride,*s=last+(size_t)y*lw; int n=lw<b.width?lw:b.width; for(x=0;x<n;x++){ uint32_t v=s[x]; d[x]=0xff000000|(v&0xff00)|(v>>16&255)|(v&255)<<16; } } ANativeWindow_unlockAndPost(win); }
+void plat_present(uint32_t *px,int w,int h){ pthread_mutex_lock(&mw); if(w!=lw||h!=lh||!last){ free(last); last=malloc((size_t)w*h*4); lw=w;lh=h; } memcpy(last,px,(size_t)w*h*4); show(); pthread_mutex_unlock(&mw); }
+void plat_size(int *wh){ wh[0]=W;wh[1]=H; }
+/* a quick tap is over before the game has looked: a pressed button stays down for a moment */
+static HEvent q[256]; static int qa,qn; static long hold;
+static void add(int t,int a,int b,int c){ pthread_mutex_lock(&me); if(qn&&t==1&&q[(qa+qn-1)&255].type==1){ HEvent *e=&q[(qa+qn-1)&255]; e->a=a;e->b=b;e->c=c; } else if(qn<256){ HEvent *e=&q[(qa+qn++)&255]; e->type=t;e->a=a;e->b=b;e->c=c; } pthread_mutex_unlock(&me); }
+int plat_event(HEvent *e)
+{ static long since; int r=0; pthread_mutex_lock(&me); if(paused&&!qn){ if(!since)since=now(); if(now()-since>1500){ while(paused)pthread_cond_wait(&awake,&me); since=0; } } else if(!paused)since=0;
+  if(qn&&now()>=hold){ *e=q[qa&255]; qa++;qn--; r=1; if(e->type==2)hold=now()+70; else if(e->type==3||e->type==1&&qn&&q[qa&255].type==2)hold=now()+45; } pthread_mutex_unlock(&me); return r; }
+/* sound: the game fills this, Android empties it */
+#define RING 8192
+static int16_t ring[RING*2]; static unsigned ri,ro; static int want=2205;
+int plat_audio(int16_t *s,int n)
+{ int r; pthread_mutex_lock(&ma); r=want-(int)(ri-ro); if(r<0||paused)r=0; if(s)while(n--&&ri-ro<RING){ unsigned k=ri++%RING; ring[k*2]=*s++; ring[k*2+1]=*s++; } pthread_mutex_unlock(&ma); return r; }
+#define J(t,n) JNIEXPORT t JNICALL Java_org_petzdeluxe_port_Game_##n
+J(jint,run)(JNIEnv *v,jclass c,jstring g,jstring s,jstring u,jint w,jint h)
+{ const char *a=(*v)->GetStringUTFChars(v,g,0),*b=(*v)->GetStringUTFChars(v,s,0),*d=(*v)->GetStringUTFChars(v,u,0); char p[1200]; W=w;H=h; snprintf(p,sizeof p,"%s/port log.txt",d); lf=fopen(p,"w"); plat_log("window %d x %d",w,h); return host_run(a,b,d,"Petz 5.exe"); }
+J(void,surface)(JNIEnv *v,jclass c,jobject s){ pthread_mutex_lock(&mw); if(win){ ANativeWindow_release(win); win=0; } if(s){ win=ANativeWindow_fromSurface(v,s); show(); } pthread_mutex_unlock(&mw); }
+J(void,event)(JNIEnv *v,jclass c,jint t,jint a,jint b,jint d){ if(t==8){ if(a==W&&b==H)return; W=a;H=b; } add(t,a,b,d); }
+J(void,pause)(JNIEnv *v,jclass c,jboolean on){ if(on==paused)return; if(on)add(10,0,0,0); pthread_mutex_lock(&me); paused=on; pthread_cond_broadcast(&awake); pthread_mutex_unlock(&me); if(!on)add(11,0,0,0); }
+J(void,sound)(JNIEnv *v,jclass c,jshortArray o,jint frames)
+{ static int16_t t[4096]; int i,n=frames>2048?2048:frames; pthread_mutex_lock(&ma); for(i=0;i<n;i++){ if(ro!=ri){ unsigned k=ro++%RING; t[i*2]=ring[k*2];t[i*2+1]=ring[k*2+1]; } else t[i*2]=t[i*2+1]=0; } pthread_mutex_unlock(&ma); (*v)->SetShortArrayRegion(v,o,0,n*2,t); }

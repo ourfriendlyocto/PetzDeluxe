@@ -1,0 +1,7 @@
+android/app/src/main/assets/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+system/petzsys.dll
+out/

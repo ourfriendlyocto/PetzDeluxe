@@ -1,0 +1,44 @@
+name: Android and Linux
+on:
+  push:
+    branches: [main]
+    paths: ['port/**', '.github/workflows/port.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686
+      - run: sh port/build_guest.sh
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.11.1 }
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - run: gradle -p port/android assembleRelease --no-daemon --stacktrace
+      - run: cp port/android/app/build/outputs/apk/release/app-release.apk PetzDeluxe.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: PetzDeluxe-android, path: PetzDeluxe.apk }
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686 libsdl2-dev cmake ninja-build
+      - run: sh port/build_guest.sh
+      - run: cmake -G Ninja -S port/linux -B out && cmake --build out
+      - run: mkdir petzdeluxe && cp -r out/petzdeluxe out/system port/README.md petzdeluxe/ && tar czf PetzDeluxe-linux-x86_64.tar.gz petzdeluxe
+      - uses: actions/upload-artifact@v4
+        with: { name: PetzDeluxe-linux, path: PetzDeluxe-linux-x86_64.tar.gz }
+  release:
+    needs: [android, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh release view port > /dev/null 2>&1 || gh release create port --prerelease --title "Android and Linux (test builds)" --notes "The player only: no game files are inside. You need your own Petz Deluxe folder, build 50 or newer. How: port/README.md"
+          gh release upload port PetzDeluxe.apk PetzDeluxe-linux-x86_64.tar.gz --clobber

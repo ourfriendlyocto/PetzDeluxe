@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+// petzsys.dll is made by port/build_guest.sh; the other files are in port/system
+tasks.register('systemFiles', Copy) {
+    from('../../system') { exclude 'README*' }
+    into 'src/main/assets/system'
+}
+preBuild.dependsOn 'systemFiles'
+
+android {
+    namespace 'org.petzdeluxe.port'
+    compileSdk 35
+    ndkVersion System.getenv('PETZ_NDK') ?: '27.2.12479018'
+    defaultConfig {
+        applicationId 'org.petzdeluxe.port'
+        minSdk 24
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName '0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    signingConfigs {
+        // A key everybody can see: it only makes newer builds fit over older ones. Use your own (PETZ_KEYSTORE ...) for anything you hand out.
+        port {
+            storeFile file(System.getenv('PETZ_KEYSTORE') ?: '../test.keystore')
+            storePassword System.getenv('PETZ_KEYSTORE_PASSWORD') ?: 'android'
+            keyAlias System.getenv('PETZ_KEY_ALIAS') ?: 'androiddebugkey'
+            keyPassword System.getenv('PETZ_KEY_PASSWORD') ?: 'android'
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.port } }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
+    androidResources { noCompress 'dll' }
+    lint { abortOnError false; checkReleaseBuilds false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

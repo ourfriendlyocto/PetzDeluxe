@@ -18,3 +18,4 @@ __pycache__/
 # your own room pictures
 /Resource/HD/*
 !/Resource/HD/README.txt
+!/port/system/msvc*.dll
