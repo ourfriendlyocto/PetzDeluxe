@@ -50,9 +50,10 @@ void __cdecl dlx_autosave(void)
   int4 i,j,L=*(int4*)A(0x66a85c),n=*(int4*)A(0x66a860),m=*(int4*)A(0x66aa04),*info=*(int4**)A(0x66aa10),*load=*(int4**)A(0x66aa00); if(!L||!info||!load)return;
   for(i=0;i<n;i++){ int4 *p=((int4**)L)[i],id=p?*(int2*)((char*)p+0x3694):0,*me; if(id<3000||id>=3900)continue; me=(int4*)p[0x12d9]; if(!me)continue;
     for(j=0;j<m;j++)if((int4*)info[j*4+3]==me&&!*((char*)me+0x5bbb2)){ dlx_note("autosave",id); ((int4(__attribute__((thiscall))*)(int4*,int4))(*(int4*)(*p+0x910)))(p,0); if(PetzInfo__SaveAnAdoptedPet(load+j*0x10c,me,false))dlx_autosaves++; break; } }
+  { extern void __cdecl dlx_widget_write(void); dlx_widget_write(); }
 }
 void __cdecl dlx_saves_tick(void)
-{ static int4 last,room,since; int4 now=((F0)K("GetTickCount"))(),g=Get_ShlGlobals(); if(!last){last=now|1;return;}
+{ static int4 last,room,since; int4 now=((F0)K("GetTickCount"))(),g=Get_ShlGlobals(); { extern void __cdecl dlx_widget_tick(void); if(g&&*(int4*)A(0x66a820))dlx_widget_tick(); } if(!last){last=now|1;return;}
   if(g&&!*(int4*)(g+0x550)){ if(room!=*(int4*)A(0x66a820)){ room=*(int4*)A(0x66a820); since=now|1; } else if(since&&now-since>3000){ since=0; dlx_save_items(); } }
   if(now-last<EVERY||!g||*(int4*)(g+0x550)||!*(int4*)A(0x66a820))return; last=now|1; dlx_autosave(); }
 

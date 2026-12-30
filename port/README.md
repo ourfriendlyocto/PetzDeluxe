@@ -1,7 +1,7 @@
 # Petz Deluxe without Windows: Android and Linux
 
 **Early test version.** You need the `.iso` of your own Catz 5 / Dogz 5 (2002) disc. On Linux you need your own Petz Deluxe folder
-(build 51 or newer), made as the main README says.
+(build 50 or newer), made as the main README says.
 
 ## Android
 Needs a 64-bit phone or tablet with Android 7 or newer, and about twice the size of your game folder in free space while copying.
@@ -26,6 +26,8 @@ An `extra.zip` of your own next to it (with a `Resource` folder in it) goes into
 If text is too small: *Settings > Display > Interface Size*. If it is slow: *Picture* on the first page.
 Your petz are saved when you leave the app and every five minutes. **Removing the app removes them:** use *Back up my petz* first.
 Desktop Mode is for Windows only.
+
+Two home screen widgets come with it (hold the home screen > Widgets > Petz Deluxe): **Petz Photos** shows the photos you took, **My Pet** shows one of your petz, how it is doing and when you last played with it. The game writes what they need to `Phone/Widget` (`src/deluxe_widget.c`), `Widgets.java` shows it.
 
 ## Linux
 `./petzdeluxe /path/to/your/Petz\ Deluxe` (needs SDL2). F11 = full screen.

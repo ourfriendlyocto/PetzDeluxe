@@ -83,7 +83,14 @@ public class Main extends Activity {
         try { system(); } catch (IOException e) { state("Could not prepare the app: " + e.getMessage()); return; }
         state(null);
         if (!busy && newer()) work("Updating Petz Deluxe ...", () -> { program(null); return null; });
+        else if (b == null) widget(getIntent());
     }
+
+    /** a tap on a home screen widget goes straight into the game */
+    private void widget(Intent i) {
+        if (i != null && i.getBooleanExtra("play", false) && !busy && complete()) { i.removeExtra("play"); startActivity(new Intent(this, Game.class)); }
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); widget(i); }
 
     private Button add(LinearLayout l, String name, Runnable r) {
         Button b = new Button(this);

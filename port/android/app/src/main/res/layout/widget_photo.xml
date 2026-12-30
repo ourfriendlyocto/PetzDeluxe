@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/photo_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_frame" android:padding="8dp">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_field">
+        <ImageView android:id="@+id/photo" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="4dp" android:scaleType="fitCenter" android:contentDescription="A photo of your petz" />
+        <TextView android:id="@+id/photo_none" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="8dp" android:textSize="14sp"
+            android:textColor="#ff0b3a66" android:text="Take a photo of your petz in the game and it shows up here." />
+    </FrameLayout>
+    <ImageView android:id="@+id/photo_next" android:layout_width="48dp" android:layout_height="48dp" android:padding="8dp" android:layout_gravity="bottom|end" android:src="@drawable/widget_next" android:contentDescription="Next photo" />
+</FrameLayout>

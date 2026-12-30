@@ -11,5 +11,22 @@
         </activity>
         <activity android:name=".Game" android:exported="false" android:process=":game" android:launchMode="singleTask" android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="stateHidden|adjustNothing" android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|screenLayout|smallestScreenSize|density|uiMode" />
+        <activity android:name=".PetPick" android:exported="true" android:theme="@android:style/Theme.Material.Light.Dialog" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".PhotoWidget" android:exported="false" android:label="@string/widget_photo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_photo" />
+        </receiver>
+        <receiver android:name=".PetWidget" android:exported="false" android:label="@string/widget_pet">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pet" />
+        </receiver>
     </application>
 </manifest>

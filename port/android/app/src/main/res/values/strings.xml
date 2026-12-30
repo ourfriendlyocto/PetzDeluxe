@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_photo">Petz Photos</string>
+    <string name="widget_photo_about">The photos you took of your petz.</string>
+    <string name="widget_pet">My Pet</string>
+    <string name="widget_pet_about">One of your petz and how it is doing.</string>
+</resources>

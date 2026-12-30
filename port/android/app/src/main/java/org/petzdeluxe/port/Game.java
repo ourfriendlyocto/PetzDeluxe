@@ -149,7 +149,12 @@ public class Game extends Activity {
     }
 
     // ---- files for the player, files from the phone (called by the game's thread) ----
-    static void saved(String path) { Game g = now; if (g != null) new Thread(() -> g.give(new File(path)), "saved").start(); }
+    static void saved(String path) {
+        Game g = now;
+        if (g == null) return;
+        if (path.endsWith("/Widget/petz.txt")) { Widgets.news(g, PetWidget.class); return; }                // for the home screen, not for the player
+        new Thread(() -> { g.give(new File(path)); if (path.contains("/PetzPix/")) Widgets.news(g, PhotoWidget.class); }, "saved").start();
+    }
     private void say(String t) { runOnUiThread(() -> android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show()); }
     private void give(File f) {
         try {
