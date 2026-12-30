@@ -88,6 +88,7 @@ static uint32_t loadsys(void)
   char p[1200]; snprintf(p,sizeof p,"%s/petzsys.dll",sysdir); FILE *f=fopen(p,"rb"); if(!f)return 0; fseek(f,0,SEEK_END); long n=ftell(f); rewind(f); uint8_t *b=malloc(n); if(fread(b,1,n,f)!=(size_t)n)return 0; fclose(f);
   uint8_t *h=b+*(uint32_t*)(b+0x3c); uint32_t base=*(uint32_t*)(h+0x34),i,k=*(uint16_t*)(h+6); memcpy(G(base),b,*(uint32_t*)(h+0x54)); uint8_t *s=h+24+*(uint16_t*)(h+20); for(i=0;i<k;i++,s+=40)memcpy(G(base+*(uint32_t*)(s+12)),b+*(uint32_t*)(s+20),*(uint32_t*)(s+16)); free(b); return base+*(uint32_t*)(h+0x28);
 }
+static volatile int asked; void host_where(void){ asked=1; uc_emu_stop(uc); }       /* for tests: where is the game just now? */
 int host_run(const char *game,const char *sys,const char *user,const char *exe)
 {
   uc_hook h1,h2; uc_err e; uint32_t entry,sp; snprintf(root,sizeof root,"%s",game); snprintf(sysdir,sizeof sysdir,"%s",sys); snprintf(userdir,sizeof userdir,"%s",user); mkdir(user,0777); t0=micros();
@@ -100,6 +101,7 @@ int host_run(const char *game,const char *sys,const char *user,const char *exe)
   { uc_hook h3; uc_hook_add(uc,&h3,UC_HOOK_BLOCK,hook_pr,0,1,0); }
 #endif
   if(!(entry=loadsys())){ plat_log("petzsys.dll is missing"); return 1; } sp=0x3ffff0; strcpy((char*)G(0x2000),exe); *(uint32_t*)G(sp)=0x2000; sp-=4; *(uint32_t*)G(sp)=0; setreg(UC_X86_REG_ESP,sp);
-  while(!leaving){ e=uc_emu_start(uc,entry,0,0,0); if(leaving)break; if(e){ plat_log("stopped: %s",uc_strerror(e)); dump(); return 2; } entry=reg(UC_X86_REG_EIP); if(!entry)break; }
+  while(!leaving){ e=uc_emu_start(uc,entry,0,0,0); if(leaving)break; if(asked){ asked=0; dump(); }
+    if(e){ plat_log("stopped: %s",uc_strerror(e)); dump(); return 2; } entry=reg(UC_X86_REG_EIP); if(!entry)break; }
   if(exitcode==99)dump(); plat_log("the game ended (%d)",exitcode); return exitcode;
 }

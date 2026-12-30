@@ -40,14 +40,21 @@ bool __cdecl dlx_save_pet(char *path,int4 *a,int4 *b)
 
 /* ---- 2. now and then ---- */
 int4 dlx_autosaves;
+/* 2002: a room gives out its toyz only once and remembers them when it is left. If the game was ended the hard way before that, they were gone for good */
+static void keep(int4 *h,int4 deep)
+{ int4 i,n; if(!h||!(char)h[2]||deep>3)return; ((void(__attribute__((thiscall))*)(int4*,int4))(*(int4*)(*h+0x10)))(h,1);      /* SaveToyz */
+  n=h[0x45]; if(h[0x44]&&n>0&&n<600)for(i=0;i<n;i++){ int4 *c=((int4**)h[0x44])[i]; if(c)keep((int4*)((char*)c+0x3430),deep+1); } }
+void __cdecl dlx_save_items(void){ keep(*(int4**)A(0x66a820),0); }
 void __cdecl dlx_autosave(void)
-{ { extern void __cdecl dlx_award_flush(void); dlx_award_flush(); }
+{ { extern void __cdecl dlx_award_flush(void); dlx_award_flush(); } dlx_save_items();
   int4 i,j,L=*(int4*)A(0x66a85c),n=*(int4*)A(0x66a860),m=*(int4*)A(0x66aa04),*info=*(int4**)A(0x66aa10),*load=*(int4**)A(0x66aa00); if(!L||!info||!load)return;
   for(i=0;i<n;i++){ int4 *p=((int4**)L)[i],id=p?*(int2*)((char*)p+0x3694):0,*me; if(id<3000||id>=3900)continue; me=(int4*)p[0x12d9]; if(!me)continue;
     for(j=0;j<m;j++)if((int4*)info[j*4+3]==me&&!*((char*)me+0x5bbb2)){ dlx_note("autosave",id); ((int4(__attribute__((thiscall))*)(int4*,int4))(*(int4*)(*p+0x910)))(p,0); if(PetzInfo__SaveAnAdoptedPet(load+j*0x10c,me,false))dlx_autosaves++; break; } }
 }
 void __cdecl dlx_saves_tick(void)
-{ static int4 last; int4 now=((F0)K("GetTickCount"))(),g=Get_ShlGlobals(); if(!last){last=now|1;return;} if(now-last<EVERY||!g||*(int4*)(g+0x550)||!*(int4*)A(0x66a820))return; last=now|1; dlx_autosave(); }
+{ static int4 last,room,since; int4 now=((F0)K("GetTickCount"))(),g=Get_ShlGlobals(); if(!last){last=now|1;return;}
+  if(g&&!*(int4*)(g+0x550)){ if(room!=*(int4*)A(0x66a820)){ room=*(int4*)A(0x66a820); since=now|1; } else if(since&&now-since>3000){ since=0; dlx_save_items(); } }
+  if(now-last<EVERY||!g||*(int4*)(g+0x550)||!*(int4*)A(0x66a820))return; last=now|1; dlx_autosave(); }
 
 /* ---- 3. the copies ---- */
 typedef void (*Each)(char *name,const char *a,const char *b);

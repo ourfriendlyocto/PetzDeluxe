@@ -572,8 +572,8 @@ void __thiscall Host__FixZOrder(int4 *this, uint4 a1_w)
     iStack_34 = 0;
     iVar5 = iStack_24;
     if (0 < iStack_24) {
-      do {
-        iStack_38 = 1;
+      int4 moved; do {   /* DELUXE: a round that moves nothing is the last one (2002: always as many rounds as there are toyz) */
+        moved = 0; iStack_38 = 1;
         if (1 < iVar5) {
           do {
             piVar2 = *(int4 **)((int4)pvStack_28 + iStack_38 * 4 + -4);
@@ -596,7 +596,7 @@ code_r0x004c1dd5:
               iVar8 = AlpoSprite__GetAddH(piVar2);
               if (iVar5 + iVar6 + iVar10 < *(int4 *)(iVar7 + 0xc) + iVar8 + (int4)piStack_30) {
                 *(int4 **)((int4)pvStack_28 + iStack_38 * 4 + -4) = piVar1;
-                *(int4 **)((int4)pvStack_28 + iStack_38 * 4) = piVar2;
+                *(int4 **)((int4)pvStack_28 + iStack_38 * 4) = piVar2; moved = 1;
               }
             }
             iStack_38 = iStack_38 + 1;
@@ -605,7 +605,7 @@ code_r0x004c1dd5:
           this = piStack_2c;
         }
         iStack_34 = iStack_34 + 1;
-      } while (iStack_34 < iVar5);
+      } while (moved && iStack_34 < iVar5);
     }
     iVar6 = 0;
     iVar10 = 0;

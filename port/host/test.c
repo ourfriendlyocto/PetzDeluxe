@@ -4,7 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <signal.h>
 #include "plat.h"
+void host_where(void);
 static FILE *ev; static int W=1500,H=830,shots; static HEvent next; static long at=-1; static struct timespec s0; static uint32_t *last; static char say[300]; static int lw,lh,frames;
 static long ms(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (t.tv_sec-s0.tv_sec)*1000+(t.tv_nsec-s0.tv_nsec)/1000000; }
 void plat_log(const char *f,...){ va_list a; va_start(a,f); fprintf(stderr,"[%6ld] ",ms()); vfprintf(stderr,f,a); fputc('\n',stderr); va_end(a); }
@@ -19,4 +21,4 @@ int plat_event(HEvent *e)
 void plat_size(int *wh){ wh[0]=W;wh[1]=H; }
 /* sound at its real speed, kept in /tmp/port.raw (22050, 16 bit, stereo) */
 int plat_audio(int16_t *s,int n){ static FILE *f; static long made; long due=ms()*22050L/1000+2205-made; if(due>4410){ made+=due-2205; due=2205; } if(!s)return due<0?0:(int)due; if(!f)f=fopen("/tmp/port.raw","wb"); if(f)fwrite(s,4,n,f); made+=n; return 0; }
-int main(int c,char **v){ clock_gettime(CLOCK_MONOTONIC,&s0); if(c<5){ puts("test GAMEFOLDER SYSTEMFOLDER USERFOLDER EXE [events]"); return 1; } if(c>5)ev=fopen(v[5],"r"); return host_run(v[1],v[2],v[3],v[4]); }
+int main(int c,char **v){ signal(SIGUSR1,(void(*)(int))host_where); clock_gettime(CLOCK_MONOTONIC,&s0); if(c<5){ puts("test GAMEFOLDER SYSTEMFOLDER USERFOLDER EXE [events]"); return 1; } if(c>5)ev=fopen(v[5],"r"); return host_run(v[1],v[2],v[3],v[4]); }

@@ -30,7 +30,7 @@ import java.util.zip.ZipOutputStream;
 /** First page: the player's own game files come in here; nothing of the game is part of this app. */
 public class Main extends Activity {
     private static final int ZIP = 1, FOLDER = 2, BACKUP = 3;
-    private static final String[] MINE = {"Adopted Petz", "Item Layouts", "PetzPix", "Pictures", "Phone"};
+    private static final String[] MINE = {"Adopted Petz", "Item Layouts", "PetzPix", "Pictures", "Resource/Keys", "Phone"};
     private TextView text;
     private Button play, sharp;
     private Button[] all;
