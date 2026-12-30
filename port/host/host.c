@@ -17,7 +17,7 @@
 #include <unicorn/unicorn.h>
 #include "../calls.h"
 #include "plat.h"
-void gfx_draw(uint8_t *g,const HDraw *d); void gfx_view(uint8_t *g,const HView *v);
+uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v); void gfx_draw(uint8_t *g,const HDraw *d); void gfx_view(uint8_t *g,const HView *v);
 int pic_open(const char *path,HImg *o); void pic_get(unsigned k,unsigned f,void *o); void pic_close(unsigned k); void pic_scale(uint8_t *d,const uint8_t *s,const HScale *z);
 #define RAM 0x54000000u
 static uint8_t *ram; static uc_engine *uc; static char root[1024],sysdir[1024],userdir[1024]; static int leaving,exitcode;
@@ -49,7 +49,7 @@ static void fsbase(uint32_t base)                                      /* where 
   g[0]=0; g[1]=SEG(0,lim,0x9b,0xc); g[2]=SEG(0,lim,0x93,0xc); g[3]=SEG(base,lim,0x93,0xc); uc_x86_mmr m={0,0x1000,31,0}; uc_reg_write(uc,UC_X86_REG_GDTR,&m);
   setreg(UC_X86_REG_FS,0); setreg(UC_X86_REG_FS,0x18);
 }
-static void hook_int(uc_engine *u,uint32_t no,void *x)
+static void hook_int_(uc_engine *u,uint32_t no,void *x)
 {
   uint32_t a[6]; static const int R[]={UC_X86_REG_EAX,UC_X86_REG_EBX,UC_X86_REG_ECX,UC_X86_REG_EDX,UC_X86_REG_ESI,UC_X86_REG_EDI}; int i; for(i=0;i<6;i++)a[i]=reg(R[i]); uint32_t r=0; char p[2300],q[2300]; struct tm tm; time_t t;
   if(no!=0x80){ plat_log("interrupt %x at %x",no,reg(UC_X86_REG_EIP)); leaving=1; exitcode=99; uc_emu_stop(u); return; }
@@ -71,14 +71,22 @@ static void hook_int(uc_engine *u,uint32_t no,void *x)
   case H_DRAW: gfx_draw(ram,(HDraw*)G(a[1])); break; case H_VIEW: gfx_view(ram,(HView*)G(a[1])); break;
   case H_NEWCODE: { uc_err z=uc_ctl_remove_cache(uc,(uint64_t)a[1],(uint64_t)a[1]+a[2]); if(z)plat_log("forget: %s",uc_strerror(z)); break; }
   case H_FREED: uc_ctl_remove_cache(uc,(uint64_t)a[1],(uint64_t)a[1]+a[2]); if(madvise(G(a[1]),a[2],MADV_DONTNEED))memset(G(a[1]),0,a[2]); break;
+  case H_NATIVE: r=gfx_native(ram,a[1],G(a[2]),a[3],a[4]); break;
   case H_ROOM: r=plat_audio(0,0); break; case H_BLIT: { HBlit *z=(HBlit*)G(a[1]); int k; for(k=0;k<z->rows;k++)memmove(G(z->dst+k*z->dstride),G(z->src+k*z->sstride),z->bytes); break; }
   default: plat_log("unknown call %u",a[0]);
   }
   setreg(UC_X86_REG_EAX,r);
 }
 #ifdef PROFILE
+static uint32_t ptab; static double htime[128]; static int hcalls[128]; static double nowms(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1e3+t.tv_nsec/1e6; }
+static void hook_int(uc_engine *u,uint32_t no,void *x){ uint32_t c=reg(UC_X86_REG_EAX)&127; double t=nowms(); hook_int_(u,no,x); if(ptab){ htime[c]+=nowms()-t; hcalls[c]++; } }
+#else
+#define hook_int hook_int_
+#endif
+#ifdef PROFILE
+static double htime[128]; static int hcalls[128];
 static uint32_t cnt[RAM>>4]; static uint32_t ptab; static void hook_pr(uc_engine *u,uint64_t a,uint32_t n,void *x){ if(ptab)cnt[a>>4]+=n; }
-void prof(int on){ if(on)ptab=1; else { FILE *f=fopen("/tmp/prof.txt","w"); uint32_t i; ptab=0; for(i=0;i<RAM>>4;i++)if(cnt[i])fprintf(f,"%x %u\n",i<<4,cnt[i]); fclose(f); } }
+void prof(int on){ if(on)ptab=1; else { FILE *f=fopen("/tmp/prof.txt","w"); uint32_t i; ptab=0; for(i=0;i<128;i++)if(htime[i]>5)plat_log("host call %u: %d times, %.0f ms",i,hcalls[i],htime[i]); for(i=0;i<RAM>>4;i++)if(cnt[i])fprintf(f,"%x %u\n",i<<4,cnt[i]); fclose(f); } }
 #endif
 uint8_t *host_ram(void){ return ram; }
 static bool hook_bad(uc_engine *u,uc_mem_type ty,uint64_t ad,int size,int64_t v,void *x){ plat_log("memory %s %x at eip %x",ty==UC_MEM_FETCH_UNMAPPED?"run":ty==UC_MEM_WRITE_UNMAPPED?"write":"read",(uint32_t)ad,reg(UC_X86_REG_EIP)); return false; }

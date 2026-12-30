@@ -390,7 +390,7 @@ static void draw(int4 t)
 }
 static int4 count,since;
 void __cdecl dlx_between(void)
-{ int4 a=us(),t; if(!active||!dlx_on())return; if(*(char*)(Get_ShlGlobals()+0x29)||((F1)IAT(0x5a754c))(*(int4*)(Get_ShlGlobals()+0x540)))return;
+{ int4 a=us(),t; if(!active||!dlx_on())return; { extern void __cdecl dlx_hole_done(void); dlx_hole_done(); } if(*(char*)(Get_ShlGlobals()+0x29)||((F1)IAT(0x5a754c))(*(int4*)(Get_ShlGlobals()+0x540)))return;
   t=(int4)((uint4)(a-steptime)/(STEP/1024+1)); if(t<0||t>1024)t=1024; { extern int4 __cdecl dlx_zoom_step(void); if(dlx_zoom_step())told=1; } { extern volatile int dlx_sharp_news; static int4 heard; if(heard!=dlx_sharp_news){heard=dlx_sharp_news;told=1;} } { int4 t5=us(); draw(t); lap(4,t5); } frames++; count++; if((uint4)(a-since)>=500000){ dlx_nfps=(int4)((long long)count*1000000/(uint4)(a-since)); count=0; since=a; if(dlx_showfps)told=1; } }
 
 /* ---- the main loop's GetMessage ---- */
@@ -398,6 +398,7 @@ static void dlx_reset_clock(void){
   nextstep=nextpic=lastpic=us();
   dlx_nfps=RATE[rate]?0:20;
 }
+static int4 steppic;
 static int4 __stdcall h_getmsg(int4 *m,int4 w,int4 a,int4 b)
 {
   int4 r,t,p,per,g; static int4 began; setup(); if(began){lap(5,began);began=0;}
@@ -408,9 +409,11 @@ static int4 __stdcall h_getmsg(int4 *m,int4 w,int4 a,int4 b)
     { static int4 turn;                                               /* a slow PC: clicks and keys take turns with the steps, or they would wait for ever */
       if(t-nextstep>=0&&turn>0&&p_peek((int4)m,w,a,b,1)){ turn--; if(m[1]==0x113&&m[2]==0x3eb)continue; return m[1]!=0x12; }
       if(t-nextstep>=0)turn=12; }
+    { static int4 shownat;                                            /* a slow machine always has a step waiting: every step gets at least one picture, or the petz seem frozen */
+      if(t-nextstep>=0&&RATE[rate]&&active&&steppic!=shownat){ shownat=steppic; if(t-lastpic>STEP){ lastpic=t; dlx_between(); t=us(); } } }
     if(t-nextstep>=0&&g&&*(int4*)(g+0x544)&&!w&&!a&&!b){               /* the step is due */
       nextstep+=STEP; if(t-nextstep>STEP*3)nextstep=t+STEP; if(nextstep-t>STEP*2)nextstep=t+STEP;
-      m[0]=*(int4*)(g+0x544);m[1]=0x113;m[2]=0x3eb;m[3]=0;m[4]=((F0)IAT(0x5a71f4))();m[5]=m[6]=0; began=us()|1; return 1; }
+      m[0]=*(int4*)(g+0x544);m[1]=0x113;m[2]=0x3eb;m[3]=0;m[4]=((F0)IAT(0x5a71f4))();m[5]=m[6]=0; began=us()|1; steppic++; return 1; }
     if(p_peek((int4)m,w,a,b,1)){ if(m[1]==0x113&&m[2]==0x3eb)continue; return m[1]!=0x12; }    /* Windows' own timer is only used while other loops run */
     if(!RATE[rate] || !active){ r=(nextstep-t)/1000; p_wait(0,0,r<1?1:r>50?50:r,0x4ff,4); continue; }
     p=RATE[rate]; if(p==-1&&(!hz||(slow++&1023)==0))hz=monitorhz(); per=p==-2?0:1000000/(p==-1?hz:p);

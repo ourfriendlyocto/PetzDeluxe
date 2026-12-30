@@ -18,6 +18,7 @@ extern void __cdecl PetzDelete(void *p); extern int4 __cdecl sub_463ff0(int4 siz
 
 extern void __cdecl dlx_note(const char *s,int4 n); extern void __cdecl dlx_beat(void); extern void __cdecl dlx_guard_init(void); extern void __cdecl dlx_started(void);
 extern void __cdecl dlx_desk_tick(void); extern int4 __cdecl dlx_desk_message(int4 w,uint4 msg,uint4 wp,int4 l);
+int4 dlx_hole;                                       /* a new room is there, but nothing is painted between its sides yet: the last picture stays until then */
 static int4 redo,running;                          /* the window has to be measured again (done by the timer, never while a scene is loading) */
 int4 dlx_w=1024, dlx_h=768;                         /* size of the game's picture */
 int4 dlx_maxfull=1;                                 /* setting: maximize = full screen */
@@ -85,7 +86,7 @@ extern int4 dlx_showfps; extern void __cdecl dlx_fps_draw(uint4 *px,int4 x0,int4
 int4 __cdecl dlx_layer(void);
 static void compose(int4 x0,int4 y0,int4 x1,int4 y1)                /* frame, with the layer over it */
 { int4 x,y,nm=dlx_names_any(),ds=dlx_desk; extern int4 __cdecl dlx_areas_on(void); extern void __cdecl dlx_areas_draw(uint4*,int4,int4,int4,int4); if(!dlx_pond_open&&!dlx_has_mount()&&!lon&&!nm&&!ds&&!dlx_showfps&&!dlx_areas_on()){spx=fpx;return;} if(!cdc)dlx_layer(); if(spx!=cpx){spx=cpx;x0=y0=0;x1=dlx_w;y1=dlx_h;} x0-=2;y0-=2;x1+=2;y1+=2; if(x0<0)x0=0;if(y0<0)y0=0;if(x1>dlx_w)x1=dlx_w;if(y1>dlx_h)y1=dlx_h;
-  for(y=y0;y<y1;y++){ uint4 *f=fpx+y*dlx_w,*c=cpx+y*dlx_w; if(ds)for(x=x0;x<x1;x++){uint4 v=f[x]&0xffffff;c[x]=v==KEY?0:v|0xff000000;}else for(x=x0;x<x1;x++)c[x]=f[x]; }
+  for(y=y0;y<y1;y++){ uint4 *f=fpx+y*dlx_w,*c=cpx+y*dlx_w; if(ds)for(x=x0;x<x1;x++){uint4 v=f[x]&0xffffff;c[x]=v==KEY?0:v|0xff000000;}else if(x1>x0)__builtin_memcpy(c+x0,f+x0,(x1-x0)*4); }
   if(dlx_pond_open)dlx_pond_draw(cpx,x0,y0,x1,y1);
   if(dlx_has_mount())dlx_draw_mounts(cpx,x0,y0,x1,y1);
   if(dlx_areas_on())dlx_areas_draw(cpx,x0,y0,x1,y1);
@@ -98,7 +99,7 @@ static void toscreen(int4 X0,int4 Y0,int4 X1,int4 Y1)                /* the desk
   if(p_flush)p_flush(); if(p_ulwi&&p_ulwi(w,(int4)q))return; if(p_ulw)p_ulw(w,0,0,(int4)sz,out,(int4)z,0,(int4)&bl,2); }
 static int4 gpuok; static int4 gshow(void); extern int4 dlx_scene; extern int dlx_gs_show(int,int); static void refresh(void);
 static void put(int4 dc,int4 x0,int4 y0,int4 x1,int4 y1)            /* scaled picture -> window */
-{ if(gpuok&&!dlx_desk){ if(dlx_scene){ if(dlx_gs_show(dlx_w,dlx_h))return; } else if(gshow())return; refresh(); x0=y0=0;x1=dlx_w;y1=dlx_h; } int4 X0=(x0-1)*dw/dlx_w-1,X1=(x1+1)*dw/dlx_w+2,Y0=(y0-1)*dh/dlx_h-1,Y1=(y1+1)*dh/dlx_h+2;
+{ if((!running||dlx_hole)&&!lon&&!dlx_desk)return; if(gpuok&&!dlx_desk){ if(dlx_scene){ if(dlx_gs_show(dlx_w,dlx_h))return; } else if(gshow())return; refresh(); x0=y0=0;x1=dlx_w;y1=dlx_h; } int4 X0=(x0-1)*dw/dlx_w-1,X1=(x1+1)*dw/dlx_w+2,Y0=(y0-1)*dh/dlx_h-1,Y1=(y1+1)*dh/dlx_h+2;
   if(X0<0)X0=0; if(Y0<0)Y0=0; if(X1>dw)X1=dw; if(Y1>dh)Y1=dh; if(dlx_desk){if(X0<X1&&Y0<Y1)toscreen(X0,Y0,X1,Y1);return;} if(X0<X1&&Y0<Y1)((F9)IAT(0x5a70b0))(dc,ox+X0,oy+Y0,X1-X0,Y1-Y0,out,X0,Y0,0xcc0020); }
 
 /* ---- by the graphics card (deluxe_gpu.c), when it can and may ---- */
@@ -237,7 +238,8 @@ void __cdecl dlx_relayout(void)
 { int4 w=mainw(),r[4]={0,0,0,0}; if(!running){redo=1;return;} if(!ismain(w)||cw<8)return; view(cw,ch); r[2]=dlx_w;r[3]=dlx_h; CShlGlobals__SetShlRect((int4*)Get_ShlGlobals(),r); o_inv(w,0,0); redo=1; dlx_note("relayout",dlx_w); }
 int4 __cdecl dlx_layer(void);
 static void flush(int4 w)                                            /* what changed -> window */
-{ int4 i,d; if(!nd||!out){nd=0;return;} if(dlx_scene&&!dlx_desk&&gpu()){ if(topshow())return; } if(p_flush)p_flush(); if(dlx_names||dlx_names_any()){dlx_layer();dlx_names_move();}
+{ int4 i,d; if(!nd||!out||(!running||dlx_hole)&&!lon&&!dlx_desk){nd=0;return;}      /* before the first step only the sides of the room are there, around a black hole */
+  if(dlx_scene&&!dlx_desk&&gpu()){ if(topshow())return; } if(p_flush)p_flush(); if(dlx_names||dlx_names_any()){dlx_layer();dlx_names_move();}
   for(i=0;i<nd;i++)compose(dr[i][0],dr[i][1],dr[i][2],dr[i][3]);
   if(gpu()){ for(i=0;i<nd;i++)gpart(dr[i][0],dr[i][1],dr[i][2],dr[i][3]); if(gshow()){nd=0;return;} }
   d=((F1)IAT(0x5a75f8))(w); if(stale){ refresh(); nd=1; dr[0][0]=dr[0][1]=0;dr[0][2]=dlx_w;dr[0][3]=dlx_h; bars(d); }
@@ -245,6 +247,7 @@ static void flush(int4 w)                                            /* what cha
   if(dlx_desk&&nd>1){ int4 u[4]={dr[0][0],dr[0][1],dr[0][2],dr[0][3]},s=0; for(i=0;i<nd;i++){ int4 *q=dr[i]; s+=(q[2]-q[0])*(q[3]-q[1]); if(q[0]<u[0])u[0]=q[0]; if(q[1]<u[1])u[1]=q[1]; if(q[2]>u[2])u[2]=q[2]; if(q[3]>u[3])u[3]=q[3]; }
     if(nd>6||s*3>(u[2]-u[0])*(u[3]-u[1])){ put(d,u[0],u[1],u[2],u[3]); nd=0; } }
   for(i=0;i<nd;i++)put(d,dr[i][0],dr[i][1],dr[i][2],dr[i][3]); ((F2)IAT(0x5a7600))(w,d); nd=0; }
+void __cdecl dlx_hole_done(void){ if(!dlx_hole)return; dlx_hole=0; if(fdc)dlx_dirty(fdc,0,0,dlx_w,dlx_h); }
 /* the UI layer (deluxe_ui.c draws on it) */
 int4 __cdecl dlx_layer(void)
 { int4 i,b,t; if(!ldc){ frame(); ldc=dib(dlx_w,dlx_h,&lpx,&lbmp); cdc=t=dib(dlx_w,dlx_h,&cpx,&cbmp); for(i=0;i<dlx_w*dlx_h;i++)lpx[i]=KEY; } return ldc; }

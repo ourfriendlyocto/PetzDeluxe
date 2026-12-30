@@ -24,3 +24,23 @@ void gfx_view(uint8_t *g,const HView *v)
 { static u32 line[8192]; const short *tx=(short*)(g+v->tx),*wx=(short*)(g+v->wx),*ty=(short*)(g+v->ty),*wy=(short*)(g+v->wy); int x,y,s0=tx[v->x0],s1=tx[v->x1-1]+2; u32 *prev=0; int pa=-1,pw=-1; if(s1>8192)return;
   for(y=v->y0;y<v->y1;y++){ u32 *o=(u32*)(g+v->out)+(size_t)y*v->dw; const u32 *a=(u32*)(g+v->in)+(size_t)ty[y]*v->sw,*b=a+v->sw,*src; int f=wy[y]; if(prev&&ty[y]==pa&&f==pw){ memcpy(o+v->x0,prev+v->x0,(v->x1-v->x0)*4); continue; }
     if(!f)src=a; else if(f==256)src=b; else { for(x=s0;x<s1;x++)line[x]=mixp(a[x],b[x],f); src=line; } for(x=v->x0;x<v->x1;x++){ int q=wx[x]; const u32 *s=src+tx[x]; o[x]=q==0?s[0]:q==256?s[1]:mixp(s[0],s[1],q); } prev=o;pa=ty[y];pw=f; } }
+/* long loops over a picture that the game asks for: 1 = darker (v/8 of the light, as sub_43e770 rounds it), 2 = the picture's number (FNV) */
+uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
+{ uint32_t i;
+  if(what==3)                                                           /* a packed picture with see-through parts (sub_43a970): numbers of colors, colors, or colors with soft edges */
+  { uint32_t *q=(uint32_t*)p; uint8_t *s=g+q[0],*e=g+q[1],*d=g+q[2],*pal=g+q[5]; uint32_t w=q[3],at=0,k,c,kind=q[6]; int st=(int)q[4]; if(!w)return 1;
+    while(s<e){ c=*s++; if(kind==3){ k=c&63; if(!k)k=64; } else { k=c&127; if(!k)k=128; }
+      if(kind==3){ uint32_t m=k*3; if((c&0xc0)==0x40)for(i=0;i<m;i++)d[i]=(s[i]+d[i]*2)/3; else if((c&0xc0)==0x80)for(i=0;i<m;i++)d[i]=(d[i]+s[i]*2)/3; else if(c&0xc0)memcpy(d,s,m); if(c&0xc0)s+=m; }
+      else if(!(c&0x80)){ if(kind==2){ memcpy(d,s,k*3); s+=k*3; } else for(i=0;i<k;i++){ uint8_t *z=pal+*s++*4; d[i*3]=z[0];d[i*3+1]=z[1];d[i*3+2]=z[2]; } }
+      d+=k*3; at+=k; if(at>=w){ at%=w; d-=w*3; d-=st; } } return 1; }
+  if(what==1){ uint8_t t[256]; for(i=0;i<256;i++)t[i]=(v&1?i>>3:0)+(v&2?i>>2:0)+(v&4?i>>1:0); for(i=0;i<n;i++)p[i]=t[p[i]]; return 1; }
+  if(what==4){ uint32_t *q=(uint32_t*)p; uint8_t *d=g+q[0],*z=g+q[1],*t=g+q[2]; for(i=0;i<n;i++)d[i]=t[z[i]]; return 1; }      /* every number through a table */
+  if(what==2){ for(i=0;i<n;i++)v=(v^p[i])*16777619u; return v; }
+  if(what==5)                                                           /* a room twice as big plus its detail (deluxe_hd.c, detail) */
+  { uint32_t *q=(uint32_t*)p,W=n,H=v,y; uint8_t *bits=g+q[1],*lit=q[2]?g+q[2]:0;
+    for(y=0;y<H*2;y++){ int y0=y/2,y1=y&1?y0+1:y0-1,x,c,r=y/120; uint8_t *a,*b,*o=g+q[0]+(size_t)y*W*8; if(y1<0)y1=0; if(y1>=(int)H)y1=H-1; if(r>12)r=12; a=bits+(H-1-y0)*W*3; b=bits+(H-1-y1)*W*3;
+      for(x=0;x<(int)W*2;x++,o+=4){ int k=x/2*3,j=(x&1?x/2+1:x/2-1)*3; if(j<0)j=0; if(j>=(int)W*3)j=W*3-3;
+        for(c=0;c<3;c++){ int d=o[c]-128,w; if(lit)d=d*lit[(r*32+x/120)*3+c]/128; w=(((a[k+c]*3+a[j+c])*3+b[k+c]*3+b[j+c]+8)>>4)+d; o[c]=w<0?0:w>255?255:w; } o[3]=0; } }
+    return 1; }
+  return 0;
+}

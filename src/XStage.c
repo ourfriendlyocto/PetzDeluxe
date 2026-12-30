@@ -982,6 +982,7 @@ void __thiscall XStage__DrawSprites(int4 *this, int4 *a1)
         iVar6 = iVar6 + 1;
       } while (iVar6 < a1[1]);
     }
+    { extern void __cdecl dlx_hole_done(void); dlx_hole_done(); }      /* DELUXE */
     if (((this[0x2e] != 0x3f800000) || (BCF4(this[0x2e]) != fRam006443bc)) &&
        ((iVar6 = Get_ShlGlobals(), iVar6 == 0 ||
         (iVar6 = Get_ShlGlobals(), *(char *)(iVar6 + 0x2b) == '\0')))) {

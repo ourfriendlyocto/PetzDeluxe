@@ -6,8 +6,16 @@ tasks.register('systemFiles', Copy) {
     into 'src/main/assets/system'
 }
 // the Deluxe program as changes to the one on the player's disc (tools/mkpatch.py)
+// the new pictures of ../../../Resource go into the app as they are; an extra.zip of your own in port/deluxe takes their place
+tasks.register('extraZip', Zip) {
+    from('../../../Resource') { into 'Resource' }
+    archiveFileName = 'extra.zip'
+    destinationDirectory = layout.buildDirectory.dir('extra')
+    entryCompression = ZipEntryCompression.STORED
+}
 tasks.register('deluxeFiles', Copy) {
-    from('../../deluxe') { include '*.pat', 'extra.zip' }
+    from('../../deluxe') { include '*.pat', 'toyz/*.pat', 'extra.zip' }
+    if (!file('../../deluxe/extra.zip').exists()) from(tasks.named('extraZip'))
     into 'src/main/assets/extra'
 }
 preBuild.dependsOn 'systemFiles', 'deluxeFiles'

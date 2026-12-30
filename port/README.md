@@ -1,7 +1,7 @@
 # Petz Deluxe without Windows: Android and Linux
 
 **Early test version.** You need the `.iso` of your own Catz 5 / Dogz 5 (2002) disc. On Linux you need your own Petz Deluxe folder
-(build 50 or newer), made as the main README says.
+(build 51 or newer), made as the main README says.
 
 ## Android
 Needs a 64-bit phone or tablet with Android 7 or newer, and about twice the size of your game folder in free space while copying.
@@ -9,12 +9,12 @@ Needs a 64-bit phone or tablet with Android 7 or newer, and about twice the size
 2. Copy the `.iso` of your own Catz 5 / Dogz 5 disc to the phone, choose *Add game disc (.iso)* and pick it. The app unpacks it by itself.
 3. *Play*. Petz from your PC: *Add my petz or other files (.zip)* with a `.zip` that has your `Adopted Petz` folder in it.
 
-A `.zip` of the complete Petz Deluxe folder of your PC works instead of the `.iso`, and brings your wide and HD room pictures along.
-The app has the Petz Deluxe program in it as changes to the one on your disc (`deluxe/deluxe.pat`). It has no pictures, sounds, breeds or toyz: those come from your disc.
-So the rooms are the original ones, and The Pond and The River open the Beach, until you add your own pictures.
+A `.zip` of the complete Petz Deluxe folder of your PC works instead of the `.iso`.
+The app has Petz Deluxe in it as changes to the program and toyz on your disc (`deluxe/`), and the new pictures of `../Resource`. Everything of 2002 comes from your disc.
+The deer and ducks are not in it (see the main README).
 
 After changing the game, make the file again: `python3 tools/mkpatch.py "Petz 5.exe of the disc" build/PetzDeluxe.exe port/deluxe/deluxe.pat`.
-An `extra.zip` with your own `Resource` folder next to it goes into the app too.
+An `extra.zip` of your own next to it (with a `Resource` folder in it) goes into the app instead of `../Resource`.
 
 | Finger | Mouse |
 |---|---|

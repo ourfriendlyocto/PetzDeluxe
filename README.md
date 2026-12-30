@@ -31,14 +31,17 @@ This gives `build/PetzDeluxe.exe`. Make a copy of your installed game folder, an
 
 Copy the `Resource` folder of this repository into the game folder too.
 
-### Not included: HD and wide backgrounds
+Then add the new toyz: `python3 tools/setup.py --toyz "/path/to/your copy of the game folder"`.
 
-The wide and HD room pictures, the scenery of The Pond and The River, the deer and ducks, the small pictures of the guests and a few new toyz are made from the game's own art, so they are not here. Without them the game uses the original 2002 rooms with bars at the sides, and The Pond and The River open the Beach instead.
+### The pictures
+`Resource` has what is new: the scenery of The Pond and The River, the sides of the rooms, and the HD rooms. The HD files look grey: they hold only the detail that is added, and the game puts it on top of the rooms of your own copy. The new toyz are kept as changes to toyz of your disc (`port/deluxe/toyz`).
 
-You can add your own room pictures: one 3840 x 1536 picture per room, named after the room (`Kitchen.jpg`), in `Resource/HD`. The game takes the wide sides, night and rain from that one picture. [Resource/HD/README.txt](Resource/HD/README.txt) explains it.
+Not included: the deer and the ducks, because they build on the work of two breed makers (the Roe deer by Nova, the Farm Duck by Vickie) who have not been asked yet, and the small pictures of those guests. Without them these guests stay away; everything else works.
+
+You can also use your own room pictures: one 3840 x 1536 picture per room, named after the room (`Kitchen.jpg`), in `Resource/HD`. [Resource/HD/README.txt](Resource/HD/README.txt) explains it.
 
 ## Android and Linux (early test)
-`port/` runs the finished game without Windows, on 64-bit phones, tablets and Linux PCs. On Android you only bring the `.iso` of your own disc; on Linux your own Petz Deluxe folder (build 50 or newer).
+`port/` runs the finished game without Windows, on 64-bit phones, tablets and Linux PCs. On Android you only bring the `.iso` of your own disc; on Linux your own Petz Deluxe folder (build 51 or newer).
 The app is on the *Releases* page; how to use and build it: [port/README.md](port/README.md).
 
 ## What is where

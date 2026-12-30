@@ -218,7 +218,24 @@ public class Main extends Activity {
         byte[] made;
         try (InputStream i = getAssets().open("extra/deluxe.pat")) { made = Disc.deluxe(old, i); }
         try (OutputStream o = new FileOutputStream(place("Petz 5.exe"))) { o.write(made); }
+        toyz();
         getSharedPreferences("p", 0).edit().putLong("program", made()).apply();
+    }
+
+    /** the new toyz; the game is fine without them */
+    private void toyz() {
+        try {
+            String[] l = getAssets().list("extra/toyz");
+            if (l == null || l.length == 0) return;
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            for (String n : Disc.TOYZ) try (InputStream i = new FileInputStream(place("Resource/Toyz/" + n + ".toy"))) { pour(i, b); }
+            byte[] old = b.toByteArray();
+            for (String n : l) {
+                byte[] t;
+                try (InputStream i = getAssets().open("extra/toyz/" + n)) { t = Disc.deluxe(old, i); }
+                try (OutputStream o = new FileOutputStream(place("Resource/Toyz/" + n.replace(".pat", ".toy")))) { o.write(t); }
+            }
+        } catch (Exception e) { android.util.Log.w("PetzDeluxe", "new toyz", e); }
     }
 
     private void disc(Uri u) throws Exception {

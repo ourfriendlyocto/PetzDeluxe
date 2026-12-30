@@ -1,5 +1,6 @@
 """setup.py "path/to/Petz 5.exe" : takes the data, pictures, dialogs and menus that the build needs out of YOUR OWN copy of the game.
-Nothing of that is in this repository. It writes data/petz5.dat and res/, which git ignores. Needed once; python3 only, no packages."""
+Nothing of that is in this repository. It writes data/petz5.dat and res/, which git ignores. Needed once; python3 only, no packages.
+setup.py --toyz "path/to/your copy of the game folder" : adds the new toyz to it."""
 import sys,os,struct,hashlib,json,base64,shutil
 SHA1='609e75ea89b44950343c4127432f5683d6a6b706'      # "Petz 5.exe" as it is on the Catz 5 / Dogz 5 disc (8,679,424 bytes)
 K={1:'cursor',2:'bitmap',3:'icon',4:'menu',5:'dialog',6:'string',9:'accel',10:'rcdata',12:'cursorgroup',14:'icongroup',16:'version'}
@@ -35,7 +36,19 @@ def changes(fn,out):                                   # Petz Deluxe: a few menu
     for o in ops:new+=old[o[0]:o[0]+o[1]] if isinstance(o,list) else base64.b64decode(o)
     open(p,'wb').write(new)
 
+def toyz(game):                                         # setup.py --toyz "game folder" : the new toyz, made from four of your own
+  import gzip
+  d=os.path.join(game,'Resource','Toyz');q=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'port','deluxe','toyz')
+  a=b''.join(open(os.path.join(d,n+'.toy'),'rb').read() for n in('Driftwood','Wool Chew Doll','Green Cat Food Bowl','Rubber Star Ball'))
+  for f in sorted(os.listdir(q)):
+    b=gzip.open(os.path.join(q,f)).read();o=28;new=b''
+    while o<len(b):
+      n,at,m=struct.unpack_from('>3I',b,o);o+=12;new+=b[o:o+n]+a[at:at+m];o+=n
+    if hashlib.sha1(new).digest()!=b[8:28]:sys.exit(f+' did not come out right: are the toyz in that folder those of the disc?')
+    open(os.path.join(d,f[:-4]+'.toy'),'wb').write(new);print('made',f[:-4])
+
 def main():
+  if len(sys.argv)==3 and sys.argv[1]=='--toyz':return toyz(sys.argv[2])
   if len(sys.argv)!=2:sys.exit(__doc__)
   root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));b=open(sys.argv[1],'rb').read()
   if hashlib.sha1(b).hexdigest()!=SHA1:

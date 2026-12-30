@@ -45,10 +45,14 @@ static int4 amax(void){ int4 m=(nshow+ACOLS-1)/ACOLS-AROWS; return m>0?m:0; }
 static uint4 *thumb(int4 i,int4 make)
 {
   int4 k; char *f=base((char*)BREED(i)+0x202); for(k=0;k<nthumb;k++)if(!same(athumb[k].file,f))return athumb[k].px; if(!make||nthumb==256)return 0;
+  extern uint4 __cdecl dlx_file_id(char*); extern uint1 *__cdecl dlx_thumbs_read(int4*); extern void __cdecl dlx_thumbs_add(void*,int4);
+  typedef struct { char file[64]; uint4 id,px[TW*TH]; } Rec; static Rec *kept,rec; static int4 nkept=-1; uint4 id=dlx_file_id((char*)BREED(i)+0x202);
+  if(nkept<0){ nkept=0; kept=(Rec*)dlx_thumbs_read(&nkept); nkept=kept?nkept/(int4)sizeof(Rec):0; }
+  for(k=nkept-1;k>=0;k--)if(kept[k].id==id&&!same(kept[k].file,f)){ int4 j; for(j=0;j<64;j++)athumb[nthumb].file[j]=kept[k].file[j]; athumb[nthumb++].px=kept[k].px; return kept[k].px; }
   { static uint4 two[TW*TH*4]; uint4 *p=(uint4*)sub_463ff0(TW*TH*4),bg=0xff000000; int4 x,y,ok; for(k=0;k<63&&f[k];k++)athumb[nthumb].file[k]=f[k]; athumb[nthumb].file[k]=0;
     for(k=0;k<TW*TH*4;k++)two[k]=bg; ok=dlx_look_breed(BREED(i),0,two,TW*2,TH*2,-28&255,bg);
     for(y=0;y<TH;y++)for(x=0;x<TW;x++){ int4 u,r=0,g=0,b=0,n=0; for(u=0;u<4;u++){ uint4 c=two[(y*2+(u>>1))*TW*2+x*2+(u&1)]; if(c==bg)continue; r+=c>>16&255;g+=c>>8&255;b+=c&255;n++; } p[y*TW+x]=n?(uint4)n<<24|(r/n)<<16|(g/n)<<8|b/n:0; }
-    if(!ok)for(k=0;k<TW*TH;k++)p[k]=0; athumb[nthumb++].px=p; return p; }
+    if(!ok)for(k=0;k<TW*TH;k++)p[k]=0; else { for(k=0;k<64;k++)rec.file[k]=athumb[nthumb].file[k]; rec.id=id; __builtin_memcpy(rec.px,p,TW*TH*4); dlx_thumbs_add(&rec,sizeof rec); } athumb[nthumb++].px=p; return p; }
 }
 /* the animal */
 static void candEnd(void){ int4 *p=cand; cand=0; if(p)((int4(__attribute__((thiscall))*)(int4*,int4))VT(p,0x6c))(p,1); }
@@ -150,7 +154,7 @@ static void adoptDraw(int4 dc,uint4 back,uint4 field)
 static int4 adoptTick(void)                                            /* 1 = draw again */
 {
   int4 k; aturn+=2; if(dlx_adopt_dialog)return 0;
-  for(k=0;k<ACOLS*AROWS&&top*ACOLS+k<nshow;k++)if(!thumb(alist[top*ACOLS+k],0)){ thumb(alist[top*ACOLS+k],1); return 1; }
+  { int4 t0=((int4(__stdcall*)(void))IAT(0x5a71f4))(),any=0; for(k=0;k<ACOLS*AROWS&&top*ACOLS+k<nshow;k++)if(!thumb(alist[top*ACOLS+k],0)){ thumb(alist[top*ACOLS+k],1); any=1; if(((int4(__stdcall*)(void))IAT(0x5a71f4))()-t0>60)return 1; } if(any)return 1; }
   if(asel>=0&&!cand&&atry<40){ atry++; if(!candNew(asel)){atry=99;adoptNote("The game can't open this species.");} else if(wantsex>=0&&candSex()!=wantsex){ if(atry<40)candEnd(); else adoptNote(wantsex?"There are no females here.":"There are no males here."); } }
   return asel>=0;
 }

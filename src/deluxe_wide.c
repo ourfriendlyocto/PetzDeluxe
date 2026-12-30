@@ -21,7 +21,10 @@ extern void __cdecl dlx_sill(uint1*,uint4);
 int4 dlx_yard; /* DELUXE: day, night and rain backgrounds */
 int4 *dlx_newbg; int4 dlx_wide;                                                        /* this scene has its sides */
 static int4 k32; static int4 K(char *n){ if(!k32)k32=((F1)IAT(0x5a70d8))((int4)"kernel32.dll"); return ((F2)IAT(0x5a7114))(k32,(int4)n); }
-static uint4 fnv(uint1 *p,int4 n,uint4 h){ while(n-->0)h=(h^*p++)*16777619u; return h; }
+/* port/: on phones the machine itself does the long loops */
+int4 __cdecl dlx_native(int4 what,void *at,int4 n,uint4 v,uint4 *r){ static uint4 (__cdecl *own)(int4,void*,int4,uint4)=(void*)1; if(own==(void*)1)own=(void*)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"PetzNative"); if(!own)return 0; v=own(what,at,n,v); if(r)*r=v; return 1; }
+int4 __cdecl dlx_dim(uint1 *p,uint4 n,int4 l){ uint4 *q=(uint4*)p; if(dlx_native(1,p,n,l,0))return 1; for(;n>=4;n-=4,q++){ uint4 v=*q,o=0; if(l&1)o+=v>>3&0x1f1f1f1f; if(l&2)o+=v>>2&0x3f3f3f3f; if(l&4)o+=v>>1&0x7f7f7f7f; *q=o; } for(p=(uint1*)q;n;n--,p++)*p=(l&1?*p>>3:0)+(l&2?*p>>2:0)+(l&4?*p>>1:0); return 1; }
+static uint4 fnv(uint1 *p,int4 n,uint4 h){ if(n>4096&&dlx_native(2,p,n,h,&h))return h; while(n-->0)h=(h^*p++)*16777619u; return h; }
 static void path(char *o,uint4 h,char *end)                           /* folder of the program + \Resource\Wide\<number> */
 { int4 i,n=((F3)K("GetModuleFileNameA"))(0,(int4)o,240); char *p; while(n>0&&o[n-1]!='\\')n--; for(p="Resource\\Wide\\";*p;)o[n++]=*p++; for(i=28;i>=0;i-=4)o[n++]="0123456789abcdef"[h>>i&15]; while(*end)o[n++]=*end++; o[n]=0; }
 static uint1 *readall(char *name,int4 *len)
@@ -97,7 +100,7 @@ void __cdecl dlx_wide_load(int4 *stage)
       q=(int4*)sub_463ff0(0xac); q=(int4*)XDrawPort__ctor(q); XDrawPort__XInitPort(q,r,0x18,false,true,false);
       d=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(q,4))(q);
       /* the program's pictures lie upside down like the file, or not: look at how the port keeps them */
-      for(y=0;y<768;y++){ uint1 *e=b+54+y*3072,*o=d+y*st+SIDE*3; for(x=0;x<3072;x++)o[x]=s[y*3072+x]; }
+      for(y=0;y<768;y++){ uint1 *e=b+54+y*3072,*o=d+y*st+SIDE*3; __builtin_memcpy(o,s+y*3072,3072); }
       ((void(__attribute__((thiscall))*)(int4*,int4))VT(p,0))(p,1); stage[1]=(int4)q; dlx_wide=1; dlx_yard=(h==0xf78851feu || h==0xc35c884cu || h==0x0cd1618au); /* DELUXE */ }
     if(dlx_wide){ int4 i,k; d=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT((int4*)stage[1],4))((int4*)stage[1]);      /* some pictures end with a stray line (South Seas, Snow Scene, Nursery): the dots next to it go there */
       #define DOT(yy,xx) (d+up(yy)*st+(SIDE+(xx))*3)
@@ -109,10 +112,11 @@ void __cdecl dlx_wide_load(int4 *stage)
       #undef up
     }
     if(dlx_wide){ int4 i; d=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT((int4*)stage[1],4))((int4*)stage[1]);
-      for(y=0;y<768;y++){ uint1 *e=b+54+y*3072,*o=d+y*st; for(i=0;i<PART*3;i++)o[i]=e[i]; o+=(1024+SIDE-BAND)*3; for(i=0;i<PART*3;i++)o[i]=e[PART*3+i]; } }
+      for(y=0;y<768;y++){ uint1 *e=b+54+y*3072,*o=d+y*st; __builtin_memcpy(o,e,PART*3); o+=(1024+SIDE-BAND)*3; __builtin_memcpy(o,e+PART*3,PART*3); } }
     if(dlx_wide){ extern void __cdecl dlx_hd_open(uint1*,uint4); dlx_scene_hash=h;dlx_sill(d,h); if(fillnew&&fillhd){ extern void __cdecl dlx_hd_give(uint1*,uint4*,uint4); dlx_hd_give(d,fillhd,h); } else dlx_hd_open(d,h); }
     if(b)PetzDelete(b); dlx_note("sides done",dlx_wide);
   }
+  { extern int4 dlx_hole; if(dlx_wide)dlx_hole=1; }
   if(dlx_on()&&(was!=dlx_wide||dlx_wide)){dlx_newbg=(int4*)stage[1];dlx_relayout();dlx_newbg=0;}
   fillnew=0; if(fillhd)PetzDelete(fillhd); fillhd=0; if(undo)*undo=FILL; undo=0;
   lastport=stage[1]; lastvt=stage[1]?*(int4*)stage[1]:0;

@@ -43,6 +43,6 @@ jobs:
         with: { merge-multiple: true }
       - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
-          gh release view port > /dev/null 2>&1 || gh release create port --prerelease --title "Android and Linux (test builds)" --notes "The player only: no game files are inside. You need your own Petz Deluxe folder, build 50 or newer. How: port/README.md"
-          gh release edit port --notes "Android: install the APK and pick the .iso of your own Catz 5 / Dogz 5 disc. Linux: needs your own Petz Deluxe folder, build 50 or newer. No game files are inside. How: port/README.md"
+          gh release view port > /dev/null 2>&1 || gh release create port --prerelease --title "Android and Linux (test builds)" --notes "The player only: nothing of the 2002 game is inside. You need your own Petz Deluxe folder, build 51 or newer. How: port/README.md"
+          gh release edit port --notes "Android: install the APK and pick the .iso of your own Catz 5 / Dogz 5 disc. Linux: needs your own Petz Deluxe folder, build 51 or newer. Nothing of the 2002 game is inside. How: port/README.md"
           gh release upload port $(ls PetzDeluxe.apk PetzDeluxe-linux-x86_64.tar.gz 2>/dev/null) --clobber

@@ -430,6 +430,12 @@ void __thiscall XTexture__CreateRemap(int4 *this)
   piVar4 = *(int4 **)(iVar3 + 0x154 + this[0x4f] * 4);
   ((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(*piVar4 + 4))))((int4)(piVar4),(int4)(iVar7),(int4)(2));
   puVar6 = (uint1 *)XMemory__XLock(*(int4 **)(iVar3 + 0x154 + this[0x4f] * 4),false,false);
+  if (0 < iVar7) {                                                      /* DELUXE: a table of the 256 answers instead of working out each dot */
+    extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); uint1 t[256]; int4 c,q[3]; int4 all=((char)this[0x47] == '\0') || (-1 < this[0x48]);
+    for(c=0;c<256;c++){ uint1 v=c; if(9<c&&c<0x96){ iVar3=c-10; if(all){ iVar5=iVar3/10; v=*(uint1 *)(iVar3 % 10 + A(0x644d8c) + this[0x4f] * 10); if(iVar5!=this[0x48])v=v+((char)iVar5*5+5)*2; } else v=*(char *)(iVar3 % 10 + A(0x644d28) + this[0x4f] * 10) + 10; } t[c]=v; }
+    q[0]=(int4)puVar6;q[1]=(int4)puStack_14;q[2]=(int4)t; if(!dlx_native(4,q,iVar7,0,0))for(c=0;c<iVar7;c++)puVar6[c]=t[puStack_14[c]];
+    iVar7=0;
+  }
   if (((char)this[0x47] == '\0') || (-1 < this[0x48])) {
     if (0 < iVar7) {
       do {

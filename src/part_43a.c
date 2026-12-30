@@ -757,6 +757,7 @@ int4 __thiscall sub_43a970(int4 *this, int4 a1, int4 a2, int4 a3, int4 a4)
         puVar15 = (uint1 *)(iVar6 * iVar4 +
                            iVar3 + ((int4)(iVar8 * iVar16 + (iVar8 * iVar16 >> 0x1f & 7U)) >> 3));
         puVar13 = (uint1 *)(piVar11 + 1);
+          { extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 q[7]={(int4)puVar13,(int4)(this[2] + piVar1[3] + iVar7),(int4)puVar15,(int4)*(uint2 *)((int4)piVar1 + 10),iVar4,(int4)A(0x662cd8),piVar1[5]}; if(piVar1[5]>=1&&piVar1[5]<=3&&dlx_native(3,q,0,0,0)){ iVar3 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*(int4 *)a2 + 8))))((int4)((int4 *)a2)); return CONCAT31((unkint3)((uint4)iVar3 >> 8),1); } }   /* DELUXE: port/ does this one itself */
         switch(piVar1[5]) {
         case 1:
           uStack_3c = 0;

@@ -830,8 +830,8 @@ static void ripple(int x,int y,int width,int phase){
   }
 }
 extern int4 dlx_names;
-static int ub[4],drawn=-1,drawnw;                                      /* the part of the layer in use */
-static void used(int a,int b,int c,int d){ if(a<0)a=0;if(b<0)b=0;if(c>dlx_w)c=dlx_w;if(d>768)d=768; if(a>=c||b>=d)return; if(ub[0]>=ub[2]){ub[0]=a;ub[1]=b;ub[2]=c;ub[3]=d;return;} if(a<ub[0])ub[0]=a;if(b<ub[1])ub[1]=b;if(c>ub[2])ub[2]=c;if(d>ub[3])ub[3]=d; }
+static int ub[24][4],nub,drawn=-1,drawnw;                              /* the parts of the layer in use: a few fields, not one that covers the whole pond */
+static void used(int a,int b,int c,int d){ if(a<0)a=0;if(b<0)b=0;if(c>dlx_w)c=dlx_w;if(d>768)d=768; if(a>=c||b>=d)return; for(int i=0;i<nub;i++){ int *u=ub[i]; if(a<u[2]&&c>u[0]&&b<u[3]&&d>u[1]||nub==24&&i==23){ if(a>u[0])a=u[0];if(b>u[1])b=u[1];if(c<u[2])c=u[2];if(d<u[3])d=u[3]; nub--; for(int k=0;k<4;k++)u[k]=ub[nub][k]; i=-1; } } ub[nub][0]=a;ub[nub][1]=b;ub[nub][2]=c;ub[nub][3]=d; nub++; }
 /* water in front of whoever swims, straight into the picture */
 static void soaked(uint4 *px,int x0,int y0,int x1,int y1){
   int margin=(dlx_w-1024)/2;
@@ -839,14 +839,16 @@ static void soaked(uint4 *px,int x0,int y0,int x1,int y1){
     Visitor *v=slots+i; if(!v->id||!v->wet)continue;
     int x=v->x+margin,y=v->y,wide=v->rw/2+34,level=v->wl/16+wave(step,24)/70,edge=shore(v->x)+3; if(v->side>0&&level<edge&&!v->leap)level=edge;
     int j0=level<y0?y0:level,j1=y+30<y1?y+30:y1,k0=x-wide<x0?x0:x-wide,k1=x+wide<x1?x+wide:x1; if(j1>738)j1=738; if(j0>=j1||k0>=k1)continue;
+    static int2 wtop[1920],wend[1920]; for(int k=k0;k<k1;k++){ int e=k-margin; if(onBridge(e))wtop[k]=30000; else { wtop[k]=shore(e); wend[k]=dlx_pond_open!=RIVER?30000:bankY(e,-1); } }      /* where the water starts and ends in each column */
     for(int j=j0;j<j1;j++){
       int thick=j-level,a=thick<2?100:112+thick*3; if(a>232)a=232;       /* the legs shine through, less and less */
       int sway=thick>2?wave(j*3+step*2,18)/45:0;
-      for(int k=k0;k<k1;k++){
+      int hide[NS][2],nh=0,k9=k1; for(int u=0;u<NS;u++){ Visitor *w=slots+u; if(w==v||!w->id)continue; if(w->wet&&(w->y<v->y||(w->y==v->y&&w<v)||j>=w->wl/16-2))continue; if(j<=w->y&&j>=w->y-w->rh){ hide[nh][0]=w->x-w->rw/2+margin; hide[nh++][1]=w->x+w->rw/2+margin; } }      /* somebody else stands there */
+      const uint1 *bits=dlx_pond_open==OCEAN?seabits:backup?backup+54:0; if(bits)bits+=(767-j)*5760;
+      for(int k=k0;k<k9;k++){
+        for(int u=0;u<nh;u++)if(k>=hide[u][0]&&k<=hide[u][1]){ k=hide[u][1]+1; u=-1; } if(k>=k9)break;
         if(!water(k-margin,j))continue;
-        { int o=0; for(int u=0;u<NS&&!o;u++){ Visitor *w=slots+u; if(w==v||!w->id)continue; if(w->wet&&(w->y<v->y||(w->y==v->y&&w<v)||j>=w->wl/16-2))continue; o=k-margin>=w->x-w->rw/2&&k-margin<=w->x+w->rw/2&&j<=w->y&&j>=w->y-w->rh; } if(o)continue; }      /* somebody else stands there */
-        int q=clamp(k-margin+448+sway,0,1919),sample=54+((767-j)*1920+q)*3;
-        uint1 *b=dlx_pond_open==OCEAN?(seabits?seabits+sample-54:0):backup?backup+sample:0;
+        int q=clamp(k-margin+448+sway,0,1919); const uint1 *b=bits?bits+q*3:0;
         uint4 w=b?(b[0]|(b[1]<<8)|(b[2]<<16)):0x6f9f9c,*pixel=px+j*dlx_w+k,c=*pixel;
         *pixel=(((w&0xff00ff)*a+(c&0xff00ff)*(256-a))>>8&0xff00ff)|(((w&0xff00)*a+(c&0xff00)*(256-a))>>8&0xff00)|0xff000000;
       }
@@ -856,8 +858,8 @@ static void soaked(uint4 *px,int x0,int y0,int x1,int y1){
 static void layer(void){
   int margin=(dlx_w-1024)/2;
   if(drawn==step&&drawnw==dlx_w)return; drawn=step;drawnw=dlx_w;
-  if(ub[0]<ub[2]){ dlx_flushgdi(); for(int y=ub[1];y<ub[3];y++)__builtin_memset(buffer+y*1920+ub[0],0,(ub[2]-ub[0])*4); }
-  ub[0]=ub[1]=ub[2]=ub[3]=0;
+  if(nub)dlx_flushgdi(); for(int i=0;i<nub;i++)for(int y=ub[i][1];y<ub[i][3];y++)__builtin_memset(buffer+y*1920+ub[i][0],0,(ub[i][2]-ub[i][0])*4);
+  nub=0;
   for(int i=0;i<NS;i++){
     Visitor *v=slots+i;
     if(!v->id)continue;
@@ -918,8 +920,8 @@ void dlx_pond_draw(uint4 *px,int x0,int y0,int x1,int y1){
   if(!dc)dc=dlx_dib(1920,768,&buffer);
   if(!dc||!buffer||dlx_w>1920||dlx_h>768)return;
   layer(); if(!dlx_pond_dry)soaked(px,x0,y0,x1,y1);
-  if(x0<ub[0])x0=ub[0];if(y0<ub[1])y0=ub[1];if(x1>ub[2])x1=ub[2];if(y1>ub[3])y1=ub[3];
-  for(int y=y0;y<y1;y++){ uint4 *b=buffer+y*1920,*o=px+y*dlx_w; for(int x=x0;x<x1;x++)if(b[x])o[x]=b[x]|0xff000000; }
+  for(int i=0;i<nub;i++){ int a=x0>ub[i][0]?x0:ub[i][0],b=y0>ub[i][1]?y0:ub[i][1],c=x1<ub[i][2]?x1:ub[i][2],d=y1<ub[i][3]?y1:ub[i][3];
+    for(int y=b;y<d;y++){ uint4 *q=buffer+y*1920,*o=px+y*dlx_w; for(int x=a;x<c;x++)if(q[x])o[x]=q[x]|0xff000000; } }
 }
 /* The sea is painted by deluxe_sea.c over a copy of the bare sand; the surf pictures of 2002 are not used any more. */
 static void oceanTick(int4 *st){

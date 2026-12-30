@@ -41,6 +41,7 @@ static u32 rop3_(u32 r,u32 s,u32 t,u32 p){ u32 o=0; if(r&1)o|=~p&~s&~t; if(r&2)o
 /* device places; sw/sh = size of the source; key >= 0: this color stays away (host/gfx.c does it) */
 void dc_blit(DC *d,int x,int y,int w,int h,Bmp *s,int sx,int sy,int sw,int sh,u32 rop,int key){ HDraw q={(u32)d->bm,(u32)s,x,y,w,h,sx,sy,sw,sh,d->clip.left,d->clip.top,d->clip.right,d->clip.bottom,rop,key,d->text,d->back,d->brush->color}; HOST(H_DRAW,&q); }
 /* the game asks for this one by name: the frame in the size of the window */
+u32 __cdecl PetzNative(int what,void *at,u32 n,u32 v){ return HOST(H_NATIVE,what,at,n,v); }
 void __cdecl PetzNativeView(HView *v){ HOST(H_VIEW,v); }
 API(WINBOOL) BitBlt(HDC a,int x,int y,int w,int h,HDC s,int sx,int sy,DWORD rop){ DC *d=D(a),*q=D(s); if(!d)return 0; dc_blit(d,DX(x),DY(y),w,h,q?q->bm:0,q?sx-q->wx+q->vx:0,q?sy-q->wy+q->vy:0,w,h,rop,-1); return 1; }
 API(WINBOOL) StretchBlt(HDC a,int x,int y,int w,int h,HDC s,int sx,int sy,int sw,int sh,DWORD rop){ DC *d=D(a),*q=D(s); if(!d)return 0; dc_blit(d,DX(x),DY(y),w,h,q?q->bm:0,q?sx-q->wx+q->vx:0,q?sy-q->wy+q->vy:0,sw,sh,rop,-1); return 1; }

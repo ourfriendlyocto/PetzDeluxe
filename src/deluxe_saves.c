@@ -121,3 +121,11 @@ void __cdecl dlx_saves_label(int4 i,char *t)
 { static const char *M[]={"January","February","March","April","May","June","July","August","September","October","November","December"}; char *n=names[i]; int4 m=(n[5]-'0')*10+n[6]-'0',d=(n[8]-'0')*10+n[9]-'0',h=(n[11]-'0')*10+n[12]-'0',k=h%12?h%12:12;
   if(m<1||m>12){add(t,n);return;} t=add(add(t,M[m-1])," "); if(d>9)*t++='0'+d/10; *t++='0'+d%10; t=add(t,", "); if(k>9)*t++='1'; *t++='0'+k%10; *t++=':';*t++=n[14];*t++=n[15]; t=add(t,h<12?" AM":" PM"); if(n[19])add(t," *"); }
 int4 __cdecl dlx_saves_goback(int4 i){ char p[600]; if(i<0||i>=nb)return 0; full(p,"\\Backups\\restore.txt",""); return put(p,names[i],len(names[i])); }
+
+/* the breeds' pictures for the adoption window are kept in a file: painting them takes a moment, on a phone a long one */
+static void thumbs(char *o){ int4 n=0; char *r=(char*)"Resource\\Keys\\Breed Pictures.dat"; n=((int4(__stdcall*)(int4,int4,int4))K("GetModuleFileNameA"))(0,(int4)o,400); while(n>0&&o[n-1]!='\\')n--; while(*r)o[n++]=*r++; o[n]=0; }
+uint4 __cdecl dlx_file_id(char *f){ uint4 a[9]={0}; ((int4(__stdcall*)(int4,int4,int4))K("GetFileAttributesExA"))((int4)f,0,(int4)a); return (a[5]*2654435761u)^a[8]; }      /* time and size */
+uint1 *__cdecl dlx_thumbs_read(int4 *n){ char p[500]; thumbs(p); return get(p,n); }
+void __cdecl dlx_thumbs_add(void *rec,int4 n){ char p[500]; int4 w,f; thumbs(p); f=((F7)K("CreateFileA"))((int4)p,0x40000000,0,0,4,0x80,0); if(f==-1)return; if(((F2)K("GetFileSize"))(f,0)<9000000){ ((int4(__stdcall*)(int4,int4,int4,int4))K("SetFilePointer"))(f,0,0,2); ((F5)K("WriteFile"))(f,(int4)rec,n,(int4)&w,0); } ((F1)K("CloseHandle"))(f); }
+/* is this file of the game there? ("Resource\\...") */
+int4 __cdecl dlx_have(const char *f){ char o[600]; int4 n=((int4(__stdcall*)(int4,int4,int4))K("GetModuleFileNameA"))(0,(int4)o,400); while(n>0&&o[n-1]!='\\')n--; while(*f&&n<590)o[n++]=*f++; o[n]=0; return !(((F1)K("GetFileAttributesA"))((int4)o)&16); }

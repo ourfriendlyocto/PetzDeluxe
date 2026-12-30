@@ -33,23 +33,39 @@ static void soft(uint2 *a,uint2 *t)
   for(k=0;k<3;k++){ for(y=0;y<H0;y++)for(c=0;c<3;c++){ uint2 *p=a+y*W0*3+c,*o=t+y*W0*3+c; uint4 s=p[0]*4; for(x=1;x<4;x++)s+=p[x*3]; for(x=0;x<W0;x++){ o[x*3]=s*9363>>16; s+=p[(x+4<W0?x+4:W0-1)*3]; s-=p[(x-3>0?x-3:0)*3]; } }
     { static uint4 s[W0*3]; for(x=0;x<W0*3;x++)s[x]=t[x]*4+t[W0*3+x]+t[W0*6+x]+t[W0*9+x]; for(y=0;y<H0;y++){ uint2 *o=a+y*W0*3,*in=t+(y+4<H0?y+4:H0-1)*W0*3,*out=t+(y-3>0?y-3:0)*W0*3; for(x=0;x<W0*3;x++){ o[x]=s[x]*9363>>16; s[x]+=in[x]; s[x]-=out[x]; } } } }
 }
+/* <number>_d.jpg holds only what a big picture has more than the game's own one made twice as big (128 = nothing): the picture itself comes
+   from the player's own disc.  lit = how much of the day's detail there is by night, field by field (128 = all of it). */
+static int4 detail(uint4 *o,const uint1 *bits,const uint1 *lit)
+{
+  int4 x,y,c,q[3]={(int4)o,(int4)bits,(int4)lit}; extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); if(dlx_native(5,q,W0,H0,0))return 1;
+  for(y=0;y<H0*2;y++){ int4 y0=y/2,y1=y&1?y0+1:y0-1,r=y/120; const uint1 *a,*b; uint4 *p=o+y*W0*2; if(y1<0)y1=0; if(y1>=H0)y1=H0-1; if(r>12)r=12; a=bits+(H0-1-y0)*W0*3; b=bits+(H0-1-y1)*W0*3;
+    for(x=0;x<W0*2;x++){ int4 i=x/2*3,j=(x&1?x/2+1:x/2-1)*3; uint4 v=p[x],z=0; const uint1 *l=lit?lit+(r*32+x/120)*3:0; if(j<0)j=0; if(j>=W0*3)j=W0*3-3;
+      for(c=0;c<3;c++){ int4 d=(int4)(v>>c*8&255)-128,w; if(l)d=d*l[c]/128; w=(((a[i+c]*3+a[j+c])*3+b[i+c]*3+b[j+c]+8)>>4)+d; z|=(uint4)(w<0?0:w>255?255:w)<<c*8; } p[x]=z; } }
+  return 1;
+}
+/* fields of a night picture that show something else than the day.  bits: only its detail is there */
+static void fields(const uint1 *bits,uint4 lo,uint4 hi,uint4 h)
+{
+  int4 x,y,c; uint4 *lay;
+  if((lo||hi)&&(lay=(uint4*)sub_463ff0(W0*H0*16))){
+    #define HAS(i,j) ((i)<0||(i)>9||(j)<0||(j)>3||(((j)*10+(i))<32?lo>>((j)*10+(i)):hi>>((j)*10+(i)-32))&1)
+    if(bits?load(hexa(h),"_ld.jpg",lay)&&detail(lay,bits,0):load(hexa(h),"_l.jpg",lay))for(y=0;y<4;y++)for(x=0;x<10;x++)if(HAS(x,y)){ int4 i,j,L=!HAS(x-1,y),R=!HAS(x+1,y),U=!HAS(x,y-1),D=!HAS(x,y+1);
+      for(j=0;j<384;j++){ uint4 *o=hp+(y*384+j)*W0*2+x*384,*s=lay+(y*384+j)*W0*2+x*384; int4 e=16; if(U&&j<e)e=j; if(D&&383-j<e)e=383-j;
+        for(i=0;i<384;i++){ int4 w=e; if(L&&i<w)w=i; if(R&&383-i<w)w=383-i; if(w>=16)o[i]=s[i]; else { uint4 p=o[i],q=s[i],r=0; for(c=0;c<24;c+=8)r|=(((p>>c&255)*(16-w)+(q>>c&255)*w+8)>>4)<<c; o[i]=r; } } } }
+    PetzDelete(lay); }
+}
 /* night and rain: the day's picture in the light of the game's own night picture.  Both are made soft, what one has more or less than
    the other is the light; what is not only light (stars, what the window shows) comes from a second picture, field by field. */
 static int4 relight(const uint1 *bits,uint4 lo,uint4 hi,uint4 h)
 {
-  int4 n=W0*H0*3,x,y,c; uint2 *d=(uint2*)sub_463ff0(n*2),*g=(uint2*)sub_463ff0(n*2),*t=(uint2*)sub_463ff0(n*2); uint4 *lay=0; if(!d||!g||!t)return 0;
+  int4 n=W0*H0*3,x,y,c; uint2 *d=(uint2*)sub_463ff0(n*2),*g=(uint2*)sub_463ff0(n*2),*t=(uint2*)sub_463ff0(n*2); if(!d||!g||!t)return 0;
   for(y=0;y<H0;y++){ const uint4 *p=hp+y*2*W0*2; const uint1 *b=bits+(H0-1-y)*W0*3; uint2 *o=d+y*W0*3,*q=g+y*W0*3; for(x=0;x<W0;x++,p+=2,b+=3,o+=3,q+=3)for(c=0;c<3;c++){ int4 s=c*8; o[c]=((p[0]>>s&255)+(p[1]>>s&255)+(p[W0*2]>>s&255)+(p[W0*2+1]>>s&255)+16)*4; q[c]=(b[c]+4)*16; } }
   soft(d,t); soft(g,t); for(x=0;x<n;x++){ uint4 v=((uint4)g[x]<<12)/(d[x]?d[x]:1); g[x]=v>65535?65535:v; } PetzDelete(d); PetzDelete(t);
   for(y=0;y<H0*2;y++){ int4 y0=y/2,y1=y&1?y0+1:y0-1; uint4 *p=hp+y*W0*2; uint2 *a=g+y0*W0*3,*b; if(y1<0)y1=0; if(y1>=H0)y1=H0-1; b=g+y1*W0*3;
     for(x=0;x<W0*2;x++){ int4 i=x/2*3,j=(x&1?x/2+1:x/2-1)*3; uint4 v=p[x],o=0; if(j<0)j=0; if(j>=W0*3)j=W0*3-3;
       for(c=0;c<3;c++){ int4 q=((a[i+c]*3+a[j+c])*3+b[i+c]*3+b[j+c])>>4,w=((int4)((v>>c*8&255)+4)*q>>12)-4; o|=(uint4)(w<0?0:w>255?255:w)<<c*8; } p[x]=o; } }
   PetzDelete(g);
-  if((lo||hi)&&(lay=(uint4*)sub_463ff0(W0*H0*16))){
-    #define HAS(i,j) ((i)<0||(i)>9||(j)<0||(j)>3||(((j)*10+(i))<32?lo>>((j)*10+(i)):hi>>((j)*10+(i)-32))&1)
-    if(load(hexa(h),"_l.jpg",lay))for(y=0;y<4;y++)for(x=0;x<10;x++)if(HAS(x,y)){ int4 i,j,L=!HAS(x-1,y),R=!HAS(x+1,y),U=!HAS(x,y-1),D=!HAS(x,y+1);
-      for(j=0;j<384;j++){ uint4 *o=hp+(y*384+j)*W0*2+x*384,*s=lay+(y*384+j)*W0*2+x*384; int4 e=16; if(U&&j<e)e=j; if(D&&383-j<e)e=383-j;
-        for(i=0;i<384;i++){ int4 w=e; if(L&&i<w)w=i; if(R&&383-i<w)w=383-i; if(w>=16)o[i]=s[i]; else { uint4 p=o[i],q=s[i],r=0; for(c=0;c<24;c+=8)r|=(((p>>c&255)*(16-w)+(q>>c&255)*w+8)>>4)<<c; o[i]=r; } } } }
-    PetzDelete(lay); }
+  fields(0,lo,hi,h);
   return 1;
 }
 /* a room's picture may also have the name of the room: people who build the game themselves add their own pictures (Resource\HD\README.txt) */
@@ -80,8 +96,9 @@ void __cdecl dlx_hd_open(uint1 *bits,uint4 h)
 {
   int4 i; have=0; ispond=0; dlx_hd_fresh=1; if(!bits)return; if(!hp)hp=(uint4*)sub_463ff0(W0*H0*16); if(!hp)return;
   for(i=0;i<NLAY&&LAY[i].h!=h;i++);
-  if(i==NLAY){ if(loadroom(h,hp))ready(bits,h); }
-  else if(loadroom(LAY[i].day,hp)&&relight(bits,LAY[i].lo,LAY[i].hi,h))ready(bits,h);
+  if(i==NLAY){ if(loadroom(h,hp)||load(hexa(h),"_d.jpg",hp)&&detail(hp,bits,0))ready(bits,h); }
+  else if(loadroom(LAY[i].day,hp)){ if(relight(bits,LAY[i].lo,LAY[i].hi,h))ready(bits,h); }
+  else if(load(hexa(LAY[i].day),"_d.jpg",hp)&&detail(hp,bits,LIT[i])){ fields(bits,LAY[i].lo,LAY[i].hi,h); ready(bits,h); }
 }
 /* a big picture that is already there (3840 x 1536, first row first) */
 void __cdecl dlx_hd_give(uint1 *bits,uint4 *big,uint4 h){ have=0; ispond=0; dlx_hd_fresh=1; if(!hp)hp=(uint4*)sub_463ff0(W0*H0*16); if(!hp||!bits)return; __builtin_memcpy(hp,big,W0*H0*16); ready(bits,h); }

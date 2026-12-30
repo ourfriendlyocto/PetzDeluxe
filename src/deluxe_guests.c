@@ -31,7 +31,9 @@ static const struct { int place; const char *label,*dir; int breed,how,flag; con
   {8,"Mutt","\\Art\\Sprites\\Area\\AsianTemple\\",1013,0,1,"mt-arabhost.lnz","BEvent_Dog_Mt_arabhost.txt"},{8,"Siamese","\\Art\\Sprites\\Area\\AsianTemple\\",1004,0,1,"si-arabhost.lnz","BEvent_Cat_Si_arabhost.txt"}};
 static int4 off=-1;                                                    /* a bit for each that shall not come */
 static void readOff(void){ if(off!=-1)return; off=0; CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Guests Off",&off,4,3,0); }
-int4 __cdecl dlx_guest_on(int4 k){ readOff(); return !(off>>k&1); }
+/* the deer and the ducks are files of their own, which not everybody has */
+static int4 here(int4 k){ extern int4 __cdecl dlx_have(const char*); static int4 know[2]; if(k<0||k>1)return 1; if(!know[k])know[k]=1+(k?dlx_have("Resource\\Pond\\DuckDrake.lnz")&&dlx_have("Resource\\Dogz\\Duck.dog"):dlx_have("Resource\\Pond\\DeerBuck.lnz")&&dlx_have("Resource\\Catz\\Deer.cat")); return know[k]-1; }
+int4 __cdecl dlx_guest_on(int4 k){ readOff(); return !(off>>k&1)&&here(k); }
 void __cdecl dlx_guest_sets(int4 v){ readOff(); if(v==off)return; off=v; CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Guests Off",&off,4,3); }
 char *__cdecl dlx_guest_place(int4 k){ static const char *N[PLACES]={"The Pond","Back Yard","Fantasy Castle","Circus","Arabia","Snow Scene","South Seas","Wild West","Asian Temple"}; return (char*)N[KIND[k].place]; }
 char *__cdecl dlx_guest_label(int4 k){ return (char*)KIND[k].label; }
@@ -89,6 +91,7 @@ void dlx_guests_tick(int4 *area){
   if(where!=area){ where=area; count=planned=0; stay=0; again(); }
   for(r=0;r<PLACES&&room[r]!=area;r++); if(r==PLACES)return; if(r==0&&!dlx_pond_open)return;
   for(i=0;i<count;i++)if(!pet(D[i].id)){ for(count--;i<count;i++)D[i]=D[i+1]; if(!count)again(); return; }
+  if(dlx_guest_now&&!here(dlx_guest_now%100-1))dlx_guest_now=0;
   if(dlx_guest_now){ for(i=0;i<count;i++)if((p=pet(D[i].id)))away(p); count=0; kind=dlx_guest_now%100-1; party(dlx_guest_now/100); stay=5000; dlx_guest_now=0; return; }
   if(!count&&!planned){                                                /* nobody here: the clock, then the dice */
     int can[4],n=0; if(--wait>0)return; again();

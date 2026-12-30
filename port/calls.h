@@ -8,6 +8,7 @@ enum { H_IMG=40,H_IMGPIX,H_IMGEND,H_SCALE,H_ROOM,H_BLIT };
 typedef struct { unsigned handle,w,h,frames,turn,delay[64]; } HImg;       /* turn = how a photo was held (exif 1..8); delay in 1/100 s */
 typedef struct { unsigned dst; int dw,dh,dstride,dbpp,x,y,w,h; unsigned src; int sw,sh,sstride,sbpp,sx,sy,sW,sH,over; } HScale;     /* over: 0 = copy, 1 = see-through picture on top, 2 = the same, colors already weakened */
 typedef struct { unsigned dst; int dstride; unsigned src; int sstride,bytes,rows; } HBlit;
+enum { H_NATIVE=61 /* what, at, bytes, value: see host/gfx.c gfx_native */ };
 enum { H_FREED=60 /* at, bytes: not needed any more, must be zero when it is used again */ };
 enum { H_DRAW=50,H_VIEW,H_NEWCODE /* at, bytes: a program part was read in here, forget what was translated before */ };
 typedef struct { unsigned dst,src; int x,y,w,h,sx,sy,sw,sh,cx0,cy0,cx1,cy1; unsigned rop; int key; unsigned text,back,brush; } HDraw;       /* dst, src = Bmp of guest/gdi.h */

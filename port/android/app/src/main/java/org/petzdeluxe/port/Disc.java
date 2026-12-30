@@ -165,6 +165,9 @@ final class Disc {
         if (out != big || !Arrays.equals(m.digest(), Arrays.copyOfRange(h, k + 26, k + 42))) throw new IOException("the disc image is damaged (" + name + ")");
     }
 
+    /** the new toyz are changes to these four of the disc, one after the other */
+    static final String[] TOYZ = {"Driftwood", "Wool Chew Doll", "Green Cat Food Bowl", "Rubber Star Ball"};
+
     /** makes the Deluxe program: pieces of the 2002 one and new pieces in turn (made by tools/mkpatch.py) */
     static byte[] deluxe(byte[] old, InputStream patch) throws Exception {
         java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(patch), 1 << 16));

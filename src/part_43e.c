@@ -47,6 +47,7 @@ int4 __thiscall sub_43e770(int4 *this, int4 a1)
   iVar8 = *(int4 *)(iVar8 + 4);
   iVar4 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*this + 0x10))))((int4)(this));
   uVar5 = iVar4 * iVar8;
+  if(iVar9>0&&iVar9<8){ extern int4 __cdecl dlx_dim(uint1*,uint4,int4); dlx_dim(puVar3,uVar5,iVar9); iVar9 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*this + 8))))((int4)(this)); return CONCAT31((unkint3)((uint4)iVar9 >> 8),1); }   /* DELUXE: the same, several dots at once */
   switch((int4)(iVar9)) {
   case 0:
     for (uVar7 = uVar5 >> 2; uVar7 != 0; uVar7 = uVar7 - 1) {
