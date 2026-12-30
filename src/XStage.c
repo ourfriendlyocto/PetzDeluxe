@@ -453,6 +453,7 @@ int4 __thiscall XStage__CopyTilePort(int4 *this, int4 *a1, int4 *a2)
 
 
   
+  { extern void __cdecl dlx_wide_check(int4*); dlx_wide_check(this); }
   if (dlx_wide && dlx_on()) {   /* DELUXE: one wide picture that begins at -SIDE */
     int4 to[4], from[4];
     to[0] = a2[0] < -SIDE ? -SIDE : a2[0]; to[1] = a2[1] < 0 ? 0 : a2[1]; to[2] = a2[2] > 1024 + SIDE ? 1024 + SIDE : a2[2]; to[3] = a2[3] > 768 ? 768 : a2[3];

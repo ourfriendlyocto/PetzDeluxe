@@ -228,12 +228,12 @@ static void show(void)                                               /* draw eve
 /* where the lists, the window or the message are in the layer, and the point that stays when they get another size.  1 lists, 2 the window, 3 a name on the shelf, 4 a message */
 extern int4 __cdecl dlx_inv_rect(int4 *r,int4 *a);
 int4 __cdecl dlx_ui_rect(int4 *r,int4 *a)
-{ int4 i; if(!np)return dlx_inv_rect(r,a); r[0]=r[1]=9999;r[2]=r[3]=0; for(i=0;i<np;i++){ Panel *p=&P[i]; if(p->x<r[0])r[0]=p->x; if(p->y<r[1])r[1]=p->y; if(p->x+p->w>r[2])r[2]=p->x+p->w; if(p->y+p->h>r[3])r[3]=p->y+p->h; }
+{ int4 i; extern int4 __cdecl dlx_dlg_rect(int4*,int4*); if((i=dlx_dlg_rect(r,a)))return i; if(!np)return dlx_inv_rect(r,a); r[0]=r[1]=9999;r[2]=r[3]=0; for(i=0;i<np;i++){ Panel *p=&P[i]; if(p->x<r[0])r[0]=p->x; if(p->y<r[1])r[1]=p->y; if(p->x+p->w>r[2])r[2]=p->x+p->w; if(p->y+p->h>r[3])r[3]=p->y+p->h; }
   if(petlist&&lookr[2]>lookr[0]){ if(lookr[0]<r[0])r[0]=lookr[0]; if(lookr[1]<r[1])r[1]=lookr[1]; if(lookr[2]>r[2])r[2]=lookr[2]; if(lookr[3]>r[3])r[3]=lookr[3]; }
   a[0]=P[0].x;a[1]=P[0].y+P[0].h>dlx_h*3/4?P[0].y+P[0].h:P[0].y; return 1; }
 int4 __cdecl dlx_ui_lists(void){return np>0;}
 extern int4 __cdecl dlx_inv_isopen(void); extern void __cdecl dlx_inv_close(void); extern int4 __cdecl dlx_inv_message(uint4 msg,uint4 wp,int4 x,int4 y); extern void __cdecl dlx_tip_off(void);
-int4 __cdecl dlx_ui_open(void){return np>0||dlx_inv_isopen();}
+int4 __cdecl dlx_ui_open(void){ extern int4 __cdecl dlx_dlg_open(void); return np>0||dlx_inv_isopen()||dlx_dlg_open();}
 void __cdecl dlx_box(int4 dc,int4 x0,int4 y0,int4 x1,int4 y1,uint4 c){if(x0<x1&&y0<y1)box(dc,x0,y0,x1,y1,c);}
 void __cdecl dlx_frame(int4 dc,int4 x,int4 y,int4 w,int4 h){frame(dc,x,y,w,h);}
 uint4 __cdecl dlx_mix(uint4 a,uint4 b,int4 n){return mix(a,b,n);}

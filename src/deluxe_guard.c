@@ -53,7 +53,7 @@ void __cdecl dlx_guard_init(void)
 
 /* a start that never got to the end leaves a small file behind: the next start goes without the wide scenes */
 int4 dlx_nowide; static char mark[300]; static int4 begun,ran;
-static void markname(void){ int4 n=0,i; char *s="wide scenes off (47).txt"; for(i=0;file[i];i++)if(file[i]=='\\')n=i+1; for(i=0;i<n;i++)mark[i]=file[i]; while(*s)mark[n++]=*s++; mark[n]=0; }
+static void markname(void){ int4 n=0,i; char *s="wide scenes off (49).txt"; for(i=0;file[i];i++)if(file[i]=='\\')n=i+1; for(i=0;i<n;i++)mark[i]=file[i]; while(*s)mark[n++]=*s++; mark[n]=0; }
 int4 __cdecl dlx_begin(void)                                         /* before the first sides are read; 0 = leave them out */
 {
   int4 f; if(begun)return !dlx_nowide; begun=1; markname(); if(((F1)K("GetFileAttributesA"))((int4)mark)!=-1){dlx_nowide=1;dlx_note("wide scenes off",0);return 0;}

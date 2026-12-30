@@ -90,7 +90,8 @@ static int proc(char *dll,char *api){
   int m=((Fn1)IMPORT24(0x5a70d8))((int)dll);
   return m?((Fn2)IMPORT24(0x5a7114))(m,(int)api):0;
 }
-#define USER24(fn) proc("user32.dll",fn)
+extern int __cdecl dlx_user(const char*);
+#define USER24(fn) dlx_user(fn)
 /* what a key can do; the two item keys are held down while clicking */
 enum {K_INV,K_FISH,K_PHOTO,K_PETZ,K_GOTO,K_CASE,K_CLEAN,K_NAMES,K_DESK,K_SET,K_FULL,K_LEAVE,K_LAYOUT,K_AWARD,KEYS_N};
 static struct {char zip[8];int live,key[16],dup,rem;} prefs={{49,52,52,54,56,0},0,{0x77,0x76,0x75,0x71,0x72,0x73,0x74,0x78,0,0x79,0x7a,0x1b,0x7b,0x70,0,2},2,1};

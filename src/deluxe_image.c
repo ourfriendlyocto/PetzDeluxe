@@ -58,20 +58,29 @@ static int4 save(int4 img,char *name,int4 most)
   ((F6)G("GdipDrawImageRectI"))(g,img,0,0,W,H); ((F1)G("GdipDeleteGraphics"))(g); ((F1)G("GdipDisposeImage"))(b); write(name,px,W,H); PetzDelete(px); return 1;
 }
 /* name of the .bmp for this picture; step = part of an animation.  0 = the file is not there */
+static int4 most(void);
 static int4 cached(char *in,char *out,int4 step)
 {
   int4 a[9],i,n; uint4 h=2166136261u; char *p; if(!((F3)K("GetFileAttributesExA"))((int4)in,0,(int4)a)||(a[0]&16))return 0;
-  for(p=in;*p;p++)h=(h^(uint1)low(*p))*16777619u; h=(h^a[5])*16777619u;h=(h^a[6])*16777619u;h=(h^a[8])*16777619u;
+  for(p=in;*p;p++)h=(h^(uint1)low(*p))*16777619u; h=(h^a[5])*16777619u;h=(h^a[6])*16777619u;h=(h^a[8])*16777619u; if(most()>1280)h=(h^77)*16777619u;
   n=((F2)K("GetTempPathA"))(230,(int4)out); if(n<1||n>230)return 0; for(p="PetzDeluxe";*p;)out[n++]=*p++; out[n]=0; ((F2)IAT(0x5a7198))((int4)out,0); out[n++]='\\';
   for(i=28;i>=0;i-=4)out[n++]="0123456789abcdef"[h>>i&15]; if(step>=0){out[n++]='_';out[n++]='0'+step/100;out[n++]='0'+step/10%10;out[n++]='0'+step%10;} for(p=".bmp";*p;)out[n++]=*p++; out[n]=0; return 1;
 }
 static int4 there(char *p){return ((F1)K("GetFileAttributesA"))((int4)p)!=-1;}
+/* a .bmp the game can't read: newer header, 16 or 32 bit, packed */
+static int4 oddbmp(char *p)
+{
+  uint1 b[40]; int4 f,n,i; for(n=0;p[n];n++); if(n<5||p[n-4]!='.'||low(p[n-3])!='b'||low(p[n-2])!='m'||low(p[n-1])!='p')return 0; f=((int4(__stdcall*)(int4,int4,int4,int4,int4,int4,int4))K("CreateFileA"))((int4)p,0x80000000,3,0,3,0,0); if(f==-1)return 0;
+  i=((F5)K("ReadFile"))(f,(int4)b,34,(int4)&n,0)&&n==34; ((F1)K("CloseHandle"))(f); return i&&b[0]=='B'&&b[1]=='M'&&(*(int4*)(b+14)>40||*(int4*)(b+30)||*(uint2*)(b+28)==16||*(uint2*)(b+28)==32);
+}
+/* the Playscene Editor gets bigger pictures: its scenes are sharp in a big window (deluxe_wide.c) */
+static int4 most(void){ return ((F1)IAT(0x5a70d8))((int4)"Editor.env")?2736:1280; }
 int4 __cdecl dlx_image(char *in,char *out)                           /* out: at least 300 long; 1 = read this one instead */
 {
-  int4 img; void *keep; if(!in||!newer(in)||!start())return 0; if(!cached(in,out,-1))return 0; if(there(out))return 1;
+  int4 img; void *keep; if(!in||!(newer(in)||oddbmp(in))||!start())return 0; if(!cached(in,out,-1))return 0; if(there(out))return 1;
   dlx_note("open picture",0); if(!(img=openimg(in,&keep)))return 0; dlx_note("picture open",0);
   { int4 n=0,it[8]; if(!g3("GdipGetPropertyItemSize")(img,0x112,(int4)&n)&&n>0&&n<=32&&!((F4)G("GdipGetPropertyItem"))(img,0x112,n,(int4)it)){ static const char R[9]={0,0,4,2,6,5,1,7,3}; int4 o=*(uint2*)it[3]; if(o>1&&o<9)g2("GdipImageRotateFlip")(img,R[o]); } }
-  save(img,out,1280); closeimg(img,keep); return there(out);
+  save(img,out,most()); closeimg(img,keep); return there(out);
 }
 /* a picture of exactly this size -> dots (0xffRRGGBB, first row on top) */
 int4 __cdecl dlx_picture_px(char *in,uint4 *px,int4 w,int4 h)
@@ -87,6 +96,8 @@ static int4 __stdcall h_open(int4 o)
 {
   static const char all[]="Pictures\0*.bmp;*.png;*.jpg;*.jpeg;*.jpe;*.jfif;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.ico;*.jxr;*.dds\0All files\0*.*\0\0"; int4 *q=(int4*)o; char *f=(char*)q[3];
   if(f){ int4 i; for(i=0;f[i]||f[i+1];i++)if(f[i]=='.'&&low(f[i+1])=='b'&&low(f[i+2])=='m'&&low(f[i+3])=='p'){ q[3]=(int4)all; q[6]=1; break; } }
+  { extern int4 __cdecl dlx_file(int4*,int4); int4 r=dlx_file(q,0); if(r>=0)return r; }                         /* inside the game (deluxe_file.h) */
+  { extern int4 __cdecl dlx_isfake(int4); extern int4 __cdecl Get_ShlGlobals(void); if(dlx_isfake(((int4*)o)[1]))((int4*)o)[1]=*(int4*)(Get_ShlGlobals()+0x540); }     /* one of our own dialogs asks: Windows only knows the main window */
   return o_open(o);
 }
 static int4 now;
@@ -109,6 +120,15 @@ static int4 fitted(int4 img,int4 w,int4 h,uint4 *px,int4 iw,int4 ih)  /* the mid
   { int4 at=0; ((F1)G("GdipCreateImageAttributes"))((int4)&at); if(at)((F4)G("GdipSetImageAttributesWrapMode"))(at,3,0,0);   /* no pale edge */
     ((int4(__stdcall*)(int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4))G("GdipDrawImageRectRectI"))(g,img,x,y,W,H,0,0,iw,ih,2,at,0,0); if(at)((F1)G("GdipDisposeImageAttributes"))(at); }
   ((F1)G("GdipDeleteGraphics"))(g); ((F1)G("GdipDisposeImage"))(b); return 1;
+}
+/* a small copy for the file window; back = color around it; 0 = not a picture */
+int4 __cdecl dlx_thumb(char *path,int4 w,int4 h,uint4 back,int4 *iw,int4 *ih)
+{
+  int4 img,b=0,g=0,W=w,H,bm=0; void *keep; if(w<8||h<8||!start()||!(img=openimg(path,&keep)))return 0; g2("GdipGetImageWidth")(img,(int4)iw);g2("GdipGetImageHeight")(img,(int4)ih); if(*iw<1||*ih<1){ closeimg(img,keep); return 0; }
+  H=(int4)((long long)*ih*w / *iw); if(H>h){ H=h; W=(int4)((long long)*iw*h / *ih); } if(W<1)W=1; if(H<1)H=1; if(W>*iw*4)W=*iw*4,H=*ih*4;
+  ((F6)G("GdipCreateBitmapFromScan0"))(w,h,0,0x22009,0,(int4)&b); if(b){ g2("GdipGetImageGraphicsContext")(b,(int4)&g); g2("GdipGraphicsClear")(g,back|0xff000000); g2("GdipSetInterpolationMode")(g,7); g2("GdipSetPixelOffsetMode")(g,4);
+    ((F6)G("GdipDrawImageRectI"))(g,img,(w-W)/2,(h-H)/2,W,H); ((F1)G("GdipDeleteGraphics"))(g); ((F3)G("GdipCreateHBITMAPFromBitmap"))(b,(int4)&bm,back|0xff000000); ((F1)G("GdipDisposeImage"))(b); }
+  closeimg(img,keep); return bm;
 }
 void __cdecl dlx_pict_fit(int4 *p)                                    /* Sprite_Pict::CreateScaled: p[0xf5f] = the picture */
 {

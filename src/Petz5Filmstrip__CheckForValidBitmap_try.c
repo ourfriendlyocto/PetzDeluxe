@@ -110,6 +110,7 @@ int4 __cdecl Petz5Filmstrip__CheckForValidBitmap(char *a1, bool a2, bool a3)
 
 
   
+  extern int4 __cdecl dlx_image(char *in,char *out); char pic[320]; if (dlx_image(a1,pic)) a1 = pic;   /* DELUXE */
   xStack_8 = 0xffffffff;
   xStack_c = 0;
   xStack_10 = *unaff_FS_OFFSET;

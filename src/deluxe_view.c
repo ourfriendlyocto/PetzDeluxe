@@ -249,7 +249,11 @@ int4 __cdecl dlx_layer(void)
 { int4 i,b,t; if(!ldc){ frame(); ldc=dib(dlx_w,dlx_h,&lpx,&lbmp); cdc=t=dib(dlx_w,dlx_h,&cpx,&cbmp); for(i=0;i<dlx_w*dlx_h;i++)lpx[i]=KEY; } return ldc; }
 void __cdecl dlx_layer_clear(int4 *q){ int4 x,y,r[4]={q[0],q[1],q[2],q[3]}; dlx_layer(); if(p_flush)p_flush(); if(r[0]<0)r[0]=0;if(r[1]<0)r[1]=0;if(r[2]>dlx_w)r[2]=dlx_w;if(r[3]>dlx_h)r[3]=dlx_h; for(y=r[1];y<r[3];y++)for(x=r[0];x<r[2];x++)lpx[y*dlx_w+x]=KEY; }
 void __cdecl dlx_layer_show(int4 on,int4 *r)
-{ int4 w=mainw(); if(p_flush)p_flush(); if(on&&!lon){ lon=1; compose(0,0,dlx_w,dlx_h); } lon=on; dlx_dirty(fdc,r[0],r[1],r[2],r[3]); if(ismain(w))flush(w); }
+{ int4 w=mainw(); extern int4 __cdecl dlx_dlg_over(void); if(dlx_dlg_over())on=1; if(p_flush)p_flush(); if(on&&!lon){ lon=1; compose(0,0,dlx_w,dlx_h); } lon=on; dlx_dirty(fdc,r[0],r[1],r[2],r[3]); if(ismain(w))flush(w); }
+/* a place of the screen -> of the layer (deluxe_dlg.c) */
+static int4 back(int4 v,int4 o,int4 d,int4 s); static void eye(void);
+int4 __cdecl dlx_screen2layer(int4 *p){ int4 w=mainw(),u[2],q[2]; if(!ismain(w)||!out)return 0; o_s2c(w,(int4)p); u[0]=p[0];u[1]=p[1]; eye(); q[0]=back(p[0],vx,vw,dlx_w);q[1]=back(p[1],vy,vh,dlx_h); tolayer(u,q); p[0]=q[0];p[1]=q[1]; return 1; }
+int4 __cdecl dlx_ready(void){ int4 w=mainw(); return running&&w&&ismain(w)&&out&&dlx_w>=640&&dlx_h>=480&&!(style(w)&0x20000000)&&(style(w)&0x10000000); }
 int4 __cdecl dlx_dib(int4 w,int4 h,uint4 **px){int4 b;return dib(w,h,px,&b);}
 void __cdecl dlx_flushgdi(void){if(p_flush)p_flush();}
 void __cdecl dlx_mark(int4 x0,int4 y0,int4 x1,int4 y1){dlx_dirty(fdc,x0,y0,x1,y1);}
@@ -353,6 +357,11 @@ int4 __cdecl dlx_message(int4 *app,int4 w,uint4 msg,uint4 wp,int4 *l,int4 *res)
   *res=0;
   if(dlx_desk&&(msg==0x24||msg==0x214||msg==0x21||msg==0x104||msg==0xf)){ if(msg==0x21){*res=3;return 1;} if(msg==0xf){int4 ps[16];((F2)IAT(0x5a752c))(w,(int4)ps);((F2)IAT(0x5a7530))(w,(int4)ps);return 1;} return msg!=0x104; }   /* never takes the keyboard away from what you work with */
   if(dlx_desk_message(w,msg,wp,*l))return 1;
+  { extern int4 __cdecl dlx_dlg_open(void),dlx_dlg_modal(void),dlx_dlg_message(uint4,uint4,int4,int4),dlx_dlg_cursor(void); extern void __cdecl dlx_dlg_tick(void);      /* the game's dialogs (deluxe_dlg.c) */
+    if(msg==0xBF41){ dlx_dlg_tick(); return 1; } if(msg==0x113&&wp==0x3eb)dlx_dlg_tick();
+    if(dlx_dlg_modal()&&(msg==0x10||msg==0x112&&(wp&0xfff0)==0xf060))return 1; if(msg==0x20&&dlx_dlg_cursor()){ *res=1; return 1; }
+    if(dlx_dlg_open()&&out&&((msg>=0x200&&msg<=0x20a)||msg==0x100||msg==0x102)){ int4 p[2]={(int2)*l,(int2)(*l>>16)},u[2],q[2]; if(msg==0x20a)o_s2c(w,(int4)p); u[0]=p[0];u[1]=p[1]; eye(); q[0]=back(p[0],vx,vw,dlx_w);q[1]=back(p[1],vy,vh,dlx_h); tolayer(u,q); if(msg==0x20a)wp=(int4)wp>>16<<16;
+      if(msg==0x200)dlx_dlg_cursor(); if(dlx_dlg_message(msg,wp,q[0],q[1]))return 1; } }
   if((msg>=0x200&&msg<=0x20a)||msg==0x100||msg==0x102){                          /* open lists get the mouse and the keys first */
     int4 p[2]={(int2)*l,(int2)(*l>>16)},u[2]={0,0},q[2]={0,0};
     if(msg!=0x100&&msg!=0x102&&out){ if(msg==0x20a)o_s2c(w,(int4)p);u[0]=p[0];u[1]=p[1]; if(msg==0x20a&&(wp&8)&&zoomwheel((int4)wp>>16,p))return 1; eye();p[0]=back(p[0],vx,vw,dlx_w);p[1]=back(p[1],vy,vh,dlx_h);}
@@ -416,5 +425,5 @@ void __cdecl dlx_init(void)                                          /* before a
   p_ulwi=(F2)gp(u,(int4)"UpdateLayeredWindowIndirect"); p_ulw=(F9)gp(u,(int4)"UpdateLayeredWindow"); p_flush=(int4(__stdcall*)(void))gp(((F1)IAT(0x5a70d8))((int4)"gdi32.dll"),(int4)"GdiFlush");
   o_c2s=(F2)IAT(0x5a7554);o_s2c=(F2)IAT(0x5a75c0);o_gcr=(F2)IAT(0x5a75f4);o_inv=(F3)IAT(0x5a75c8);
   dlx_guard_init(); { extern void __cdecl dlx_saves_init(void); dlx_saves_init(); } dlx_skin_init(); dlx_image_init(); dlx_fps_init();
-  IAT(0x5a7554)=(int4)h_c2s;IAT(0x5a75c0)=(int4)h_s2c;IAT(0x5a75f4)=(int4)h_gcr;IAT(0x5a75c8)=(int4)h_inv;
+  IAT(0x5a7554)=(int4)h_c2s;IAT(0x5a75c0)=(int4)h_s2c;IAT(0x5a75f4)=(int4)h_gcr;IAT(0x5a75c8)=(int4)h_inv; { extern void __cdecl dlx_dlg_init(void); dlx_dlg_init(); }
 }

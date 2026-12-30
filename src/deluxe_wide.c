@@ -41,15 +41,58 @@ uint1 *dlx_pond_asset(char *leaf,int4 size){
   if(bytes)PetzDelete(bytes);
   return 0;
 }
+/* a scene without its own sides (made with the Playscene Editor, downloaded): the picture goes on mirrored, softer and darker to the edge */
+static uint1 *ownsides(uint1 *s)
+{
+  uint1 *b=(uint1*)sub_463ff0(54+3072*768); int4 *sum=(int4*)sub_463ff0(1025*12),x,y,c,k; if(!b||!sum)return 0; *(int4*)(b+18)=1024;*(int4*)(b+22)=768;
+  for(y=0;y<768;y++){ uint1 *e=b+54+y*3072,*r=s+y*3072; for(c=0;c<3;c++){ sum[c]=0; for(x=0;x<1024;x++)sum[(x+1)*3+c]=sum[x*3+c]+r[x*3+c]; }
+    for(x=0;x<PART;x++)for(k=0;k<2;k++){ int4 far=(k?x-BAND:SIDE-1-x),at=far<0?(k?1024-BAND+x:x-SIDE):(k?1023-far:far),w=far<0?0:far*22/SIDE,a=at-w,z=at+w+1,f=far<0?256:256-far*70/SIDE; if(a<0)a=0; if(z>1024)z=1024; for(c=0;c<3;c++)e[(k*PART+x)*3+c]=(sum[z*3+c]-sum[a*3+c])/(z-a)*f>>8; } }
+  PetzDelete(sum); return b;
+}
+static int4 lastport,lastvt;
+/* ---- the Playscene Editor's placement "Fill the Window" (number 9): a picture of any size covers the scene and its sides ----
+   The editor (Editor.env) loads the picture, asks for its size - that is where fill_size stands - and draws nothing for a number it doesn't know.
+   Right after that the new background arrives in dlx_wide_load, which takes the prepared picture. */
+#define FILL 9
+static int4 fillnew;
+#define FW (1024+2*SIDE)
+static uint1 *fill; static uint4 *fillhd; static int4 *undo;
+extern int4 __thiscall Petz5Filmstrip__GetBounds(int4 *this, int4 *ret, int2 a1); extern int4 __thiscall Petz5Filmstrip__GetBits(int4 *this, int2 a1); extern uint4 __thiscall Petz5Filmstrip__GetDepth(int4 *this, int2 a1);
+typedef struct { int2 at[24]; int2 w[24]; int4 n,dark; } Tap;
+/* which dots of the picture make one line or column: n places over the length L, the picture's dot at place t is t*step+first; beyond its ends it goes on mirrored */
+static Tap *taps(int4 n,int4 L,double first,double step)
+{
+  Tap *a=(Tap*)sub_463ff0(n*sizeof(Tap)); int4 i,k,sum; double r=step>1?step:1; if(!a)return 0; if(r>10)r=10;
+  for(i=0;i<n;i++){ Tap *t=a+i; double c=first+(i+.5)*step-.5,out=c<0?-c:c>L-1?c-(L-1):0,wsum=0,w[24]; int4 lo=(int4)(c-r)-(c-r<0),m; t->n=0; for(k=lo;k<=(int4)(c+r)+1&&t->n<24;k++){ double d=k-c; if(d<0)d=-d; if(d>=r)continue; m=k; for(int4 z=0;z<8&&(m<0||m>=L);z++)m=m<0?-1-m:2*L-1-m; if(m<0||m>=L)m=0; t->at[t->n]=m; w[t->n++]=1-d/r; wsum+=1-d/r; }
+    for(sum=k=0;k<t->n;k++){ t->w[k]=(int2)(w[k]/wsum*256+.5); sum+=t->w[k]; } if(t->n)t->w[t->n/2]+=256-sum; out=out/step; t->dark=out<=0?256:256-(int4)(out>2*SIDE?80:out*80/(2*SIDE)); }
+  return a;
+}
+static void fill_make(uint1 *src,int4 w,int4 h)                        /* src: 24 bit, first row first, rows of (w*3+3)&~3 */
+{
+  int4 big=h>820?2:1,W=FW*big,H=768*big,x,y,c,k,st=(w*3+3)&~3; double z=(double)w/h>1024.0/768?(double)h/H:(double)w/(1024*big); Tap *tx=taps(W,w,w/2.0-W/2.0*z,z),*ty=taps(H,h,h/2.0-H/2.0*z,z); uint1 *t=(uint1*)sub_463ff0(W*3*h),*o; if(!tx||!ty||!t)return;
+  for(y=0;y<h;y++){ uint1 *r=src+(h-1-y)*st,*q=t+y*W*3; for(x=0;x<W;x++){ Tap *a=tx+x; int4 v[3]={0,0,0}; for(k=0;k<a->n;k++){ uint1 *e=r+a->at[k]*3; int4 f=a->w[k]; v[0]+=e[0]*f;v[1]+=e[1]*f;v[2]+=e[2]*f; } for(c=0;c<3;c++){ int4 u=(v[c]>>8)*a->dark>>8; q[x*3+c]=u<0?0:u>255?255:u; } } }
+  if(!fill)fill=(uint1*)sub_463ff0(FW*768*3); if(big==2)fillhd=(uint4*)sub_463ff0(W*H*4); o=(uint1*)sub_463ff0(W*3*big);
+  for(y=0;y<768;y++){ int4 j; for(j=0;j<big;j++){ Tap *a=ty+y*big+j; uint1 *q=o+j*W*3; for(x=0;x<W*3;x++){ int4 v=0; for(k=0;k<a->n;k++)v+=t[a->at[k]*W*3+x]*a->w[k]; v>>=8; q[x]=v<0?0:v>255?255:v; }
+      if(fillhd){ uint4 *u=fillhd+(H-1-(y*big+j))*W; for(x=0;x<W;x++)u[x]=q[x*3]|q[x*3+1]<<8|q[x*3+2]<<16; } }
+    if(big==2)for(x=0;x<FW;x++)for(c=0;c<3;c++)fill[(y*FW+x)*3+c]=(o[x*6+c]+o[x*6+3+c]+o[W*3+x*6+c]+o[W*3+x*6+3+c]+2)>>2; else __builtin_memcpy(fill+y*FW*3,o,FW*3); }
+  PetzDelete(tx);PetzDelete(ty);PetzDelete(t);PetzDelete(o); fillnew=1;
+}
+int4 dlx_editor_base;                                                  /* where Editor.env is */
+int4 __thiscall __attribute__((noinline)) dlx_fill_size(int4 *this,int4 *ret,int2 a)
+{
+  int4 r=Petz5Filmstrip__GetBounds(this,ret,a),fp=(int4)__builtin_frame_address(0),*area,w,h; if(*(int4*)(fp+4)!=dlx_editor_base+0xf52c)return r; area=*(int4**)(fp+8+8+0x40); fillnew=0; if(fillhd)PetzDelete(fillhd); fillhd=0;
+  if(area&&area[0xcec/4]==FILL&&dlx_on()){ w=ret[2]-ret[0];h=ret[3]-ret[1]; if(Petz5Filmstrip__GetDepth(this,0)==24&&w>7&&h>7&&w<16000&&h<16000){ uint1 *b=(uint1*)Petz5Filmstrip__GetBits(this,0); dlx_note("fill",w*10000+h); if(b)fill_make(b,w,h); } if(!fillnew){ area[0xcec/4]=0; undo=area+0xcec/4; } }          /* few colors: stretched, as in 2002 */
+  return r;
+}
 /* stage[1] = the background, just loaded */
 void __cdecl dlx_wide_load(int4 *stage)
 {
   dlx_pond_reset(); /* DELUXE: the previous stage has been replaced. */
   int4 *p=(int4*)stage[1],*q,r[4]={0,0,1024+2*SIDE,768},n,x,y,st=(1024+2*SIDE)*3,was=dlx_wide; uint1 *s,*d,*b=0; char a[600],c[600]; uint4 h=2166136261u;
   { extern void __cdecl dlx_hd_close(void); dlx_hd_close(); } dlx_scene_hash=0;dlx_yard=0; /* DELUXE */ dlx_note("scene picture",dlx_on()); dlx_wide=0; if(p&&dlx_on()&&dlx_begin()&&p[5]==1024&&p[6]==768&&p[7]==3072){
-    s=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(p,4))(p);
+    s=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(p,4))(p); if(fillnew&&s)for(y=0;y<768;y++)__builtin_memcpy(s+y*3072,fill+(y*FW+SIDE)*3,3072);
     h=fnv(s,3072*768,h); path(a,h,".jpg");
-    dlx_note("sides",h>>1); { extern uint1 *__cdecl dlx_hd_sides(uint4); if(s&&(x=dlx_image(a,c),dlx_note("sides decoded",x),x))b=readall(c,&n); if(s&&!b&&(b=dlx_hd_sides(h)))n=54+3072*768; }
+    dlx_note("sides",h>>1); { extern uint1 *__cdecl dlx_hd_sides(uint4); if(s&&(x=dlx_image(a,c),dlx_note("sides decoded",x),x))b=readall(c,&n); if(s&&!b&&(b=dlx_hd_sides(h)))n=54+3072*768; if(s&&fillnew&&(b=(uint1*)sub_463ff0(54+3072*768))){ *(int4*)(b+18)=1024;*(int4*)(b+22)=768; for(y=0;y<768;y++){ __builtin_memcpy(b+54+y*3072,fill+y*FW*3,PART*3); __builtin_memcpy(b+54+y*3072+PART*3,fill+(y*FW+1024+SIDE-BAND)*3,PART*3); } n=54+3072*768; } if(s&&!b&&(b=ownsides(s)))n=54+3072*768; }
     if(b&&n>=54+3072*768&&*(int4*)(b+18)==1024&&*(int4*)(b+22)==768){
       q=(int4*)sub_463ff0(0xac); q=(int4*)XDrawPort__ctor(q); XDrawPort__XInitPort(q,r,0x18,false,true,false);
       d=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(q,4))(q);
@@ -67,11 +110,16 @@ void __cdecl dlx_wide_load(int4 *stage)
     }
     if(dlx_wide){ int4 i; d=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT((int4*)stage[1],4))((int4*)stage[1]);
       for(y=0;y<768;y++){ uint1 *e=b+54+y*3072,*o=d+y*st; for(i=0;i<PART*3;i++)o[i]=e[i]; o+=(1024+SIDE-BAND)*3; for(i=0;i<PART*3;i++)o[i]=e[PART*3+i]; } }
-    if(dlx_wide){ extern void __cdecl dlx_hd_open(uint1*,uint4); dlx_scene_hash=h;dlx_sill(d,h); dlx_hd_open(d,h); }
+    if(dlx_wide){ extern void __cdecl dlx_hd_open(uint1*,uint4); dlx_scene_hash=h;dlx_sill(d,h); if(fillnew&&fillhd){ extern void __cdecl dlx_hd_give(uint1*,uint4*,uint4); dlx_hd_give(d,fillhd,h); } else dlx_hd_open(d,h); }
     if(b)PetzDelete(b); dlx_note("sides done",dlx_wide);
-    if(was!=dlx_wide||dlx_wide){dlx_newbg=(int4*)stage[1];dlx_relayout();dlx_newbg=0;}
   }
+  if(dlx_on()&&(was!=dlx_wide||dlx_wide)){dlx_newbg=(int4*)stage[1];dlx_relayout();dlx_newbg=0;}
+  fillnew=0; if(fillhd)PetzDelete(fillhd); fillhd=0; if(undo)*undo=FILL; undo=0;
+  lastport=stage[1]; lastvt=stage[1]?*(int4*)stage[1]:0;
 }
+/* the Playscene Editor puts its picture there without asking */
+void __cdecl dlx_wide_check(int4 *stage)
+{ static int4 busy; if(busy||!stage[1]||!dlx_on()||stage!=*(int4**)A(0x668e30)||stage[1]==lastport&&*(int4*)stage[1]==lastvt)return; busy=1; dlx_wide_load(stage); { int4 g=Get_ShlGlobals(); extern int4 __thiscall XStage__SetDirty(int4*,int4*,bool); XStage__SetDirty(stage,(int4*)(g+0x2ac),1); } busy=0; }
 /* the window's new size (CShlGlobals::SetShlRect): where the picture begins */
 void __cdecl dlx_world(int4 *g)
 {

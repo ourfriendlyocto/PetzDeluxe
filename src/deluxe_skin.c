@@ -20,7 +20,8 @@ static void box(int4 dc,int4 x0,int4 y0,int4 x1,int4 y1,uint4 c){int4 r[4]={x0,y
 #define SIDE 8
 #define TOP top(w)
 /* boxes without a title get a frame that is as thin on top as on the sides */
-static int4 top(int4 w){return g_getprop(w,(int4)"dlxf")==2?8:30;}
+extern int4 __cdecl dlx_dlg_frame(int4);
+static int4 top(int4 w){ int4 k=dlx_dlg_frame(w); return (k?k:g_getprop(w,(int4)"dlxf"))==2?8:30;}
 #define BOT 8
 
 static void words(int4 dc,char *t,int4 *r,int4 how,uint4 c,int4 shadow)
@@ -217,14 +218,18 @@ int4 dlx_quitnow;                                                    /* going ba
 static int4 __stdcall h_msg(int4 par,int4 text,int4 title,int4 how)
 { if(dlx_quitnow&&(how&15)==4){dlx_quitnow=0;return 6;}
   static uint2 T[128]; int4 n=0,i,k; Msg q={(char*)text,(char*)title,how}; static const char *F="MS Sans Serif";
-  if((how&0x40000)||(how&0x1000)||!text)return o_msg(par,text,title,how); if(!title)q.title="Petz 5";
+  if(!text)return o_msg(par,text,title,how); if(!title)q.title="Petz 5";
 #define L(v) (T[n++]=(uint2)(v),T[n++]=(uint2)((uint4)(v)>>16))
   L(0x90c800c0|0x40);L(0);T[n++]=4;T[n++]=0;T[n++]=0;T[n++]=100;T[n++]=50;T[n++]=0;T[n++]=0;T[n++]=0;T[n++]=8;for(i=0;F[i];i++)T[n++]=(uint1)F[i];T[n++]=0;
   for(k=0;k<4;k++){ n=(n+1)&~1; L(k?0x50010000:0x50020080);L(0);T[n++]=0;T[n++]=0;T[n++]=10;T[n++]=10;T[n++]=100+k;T[n++]=0xffff;T[n++]=k?0x80:0x82;T[n++]=0;T[n++]=0; }
+  { extern int4 __cdecl dlx_dlg_box(uint2*,int4,int4,int4,int4,int4,int4*); if(dlx_dlg_box(T,0x10000,0,par,(int4)mproc,(int4)&q,&i))return i; } if((how&0x40000)||(how&0x1000))return o_msg(par,text,title,how);
   { Start s={mproc,(int4)&q}; i=g_ind(((F1)IAT(0x5a70d8))(0),(int4)T,par,(int4)dproc,(int4)&s); }
   return i<=0?o_msg(par,text,title,how):i;
 }
-void __cdecl dlx_skin_again(int4 w){ children(w); }                     /* what was added later */
+extern int4 __cdecl dlx_isfake(int4);
+void __cdecl dlx_skin_again(int4 w){ if(!dlx_isfake(w))children(w); }                     /* what was added later */
+void __cdecl dlx_skin_button(int4 w,int4 dc){ paintbutton(w,dc); }
+void __cdecl dlx_skin_border(int4 w){ border(w); }
 void __cdecl dlx_skin_init(void)
 {
   int4 u=((F1)IAT(0x5a70d8))((int4)"user32.dll"),g=((F1)IAT(0x5a70d8))((int4)"gdi32.dll"); F2 gp=(F2)IAT(0x5a7114);
@@ -232,5 +237,6 @@ void __cdecl dlx_skin_init(void)
   g_tab=(F3)gp(u,(int4)"SetWindowRgn"); g_wdc=(F1)gp(u,(int4)"GetWindowDC"); g_isen=(F1)gp(u,(int4)"IsWindowEnabled"); g_isvis=(F1)gp(u,(int4)"IsWindowVisible"); g_menu=(F1)gp(u,(int4)"GetMenu");
   g_ind=(F5)gp(u,(int4)"DialogBoxIndirectParamA"); g_rgn=(F6)gp(g,(int4)"CreateRoundRectRgn");
   if(!g_getprop||!g_setprop||!g_delprop||!g_text||!g_cls||!g_tab||!g_wdc||!g_isen||!g_isvis||!g_menu||!g_ind||!g_rgn)return;
+  { extern int4 __cdecl dlx_user(const char*); g_text=(F3)dlx_user("GetWindowTextA"); g_wdc=(F1)dlx_user("GetWindowDC"); g_isen=(F1)dlx_user("IsWindowEnabled"); g_isvis=(F1)dlx_user("IsWindowVisible"); }     /* they know the dialogs inside the game too */
   o_box=(F5)IAT(0x5a75b4); IAT(0x5a75b4)=(int4)h_box; o_make=(F5)IAT(0x5a74bc); IAT(0x5a74bc)=(int4)h_make; o_msg=(F4)IAT(0x5a7520); IAT(0x5a7520)=(int4)h_msg;
 }

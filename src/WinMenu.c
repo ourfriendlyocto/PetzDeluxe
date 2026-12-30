@@ -1216,6 +1216,8 @@ int4 __thiscall WinMenu__PFTrackPopupMenu(int4 *this, int4 *a1, uint4 a2, int4 a
 
 
   
+  { extern int4 __cdecl dlx_dlg_menu(int4,int4,int4,int4); int4 r=dlx_dlg_menu((int4)a1,a3,a4,(int4)a6);      /* DELUXE: asked by a window inside the game */
+    if(r>=0){ ((int4(__attribute__((stdcall))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7568)))((int4)a6,r?0x111:0x861,r?r:-0x7b5b0000,0); return 1; } }
   pcVar1 = pcRam005a7464;
   iVar5 = 0;
   if (this[0xe] == 0) {

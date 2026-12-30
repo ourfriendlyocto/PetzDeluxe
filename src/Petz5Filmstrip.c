@@ -1558,6 +1558,7 @@ bool __cdecl Petz5Filmstrip__IsJPG(char *a1)
   int4 iVar2;
   int4 iVar3;
   
+  { extern int4 __cdecl dlx_image(char*,char*); char pic[320]; if (dlx_image(a1,pic)) return false; }   /* DELUXE: XLoadFromFile gives a .bmp for it */
   iVar2 = ((int4(__attribute__((cdecl))*)(int4,int4))(*(int4*)A(0x5a7358)))((int4)((int4)a1),(int4)(0x2e));
   pcVar1 = pcRam005a7398;
   if (iVar2 == 0) {

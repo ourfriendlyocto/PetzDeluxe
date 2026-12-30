@@ -69,7 +69,8 @@ int4 __cdecl dlx_smooth(int4 *st,int4 *list)
      original per-step renderer until the main message loop resumes. */
   setup();
 
-  if(dlx_settings_open||!RATE[rate]||!dlx_on()||!st[2]||!st[3]||(char)st[0x2d]||st[0x2e]!=0x3f800000||!o_getmsg||*(int4*)A(0x6443bc)!=0x3f800000){ { extern int4 dlx_scene; extern void __cdecl dlx_scene_leave(int4); if(dlx_scene)dlx_scene_leave(1); } if(active)drop(); return 0; } return 1; }
+  extern int4 __cdecl dlx_isfake(int4);
+  if(dlx_settings_open&&!dlx_isfake(dlx_settings_open)||!RATE[rate]||!dlx_on()||!st[2]||!st[3]||(char)st[0x2d]||st[0x2e]!=0x3f800000||!o_getmsg||*(int4*)A(0x6443bc)!=0x3f800000){ { extern int4 dlx_scene; extern void __cdecl dlx_scene_leave(int4); if(dlx_scene)dlx_scene_leave(1); } if(active)drop(); return 0; } return 1; }
 /* DELUXE: the mole board, grid, marks and controller share a fixed
    origin. Their changing animation bounds aren't independent motion.
    Use the current pose for this group while still blending other sprites. */

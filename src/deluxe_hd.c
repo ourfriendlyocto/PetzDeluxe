@@ -83,6 +83,8 @@ void __cdecl dlx_hd_open(uint1 *bits,uint4 h)
   if(i==NLAY){ if(loadroom(h,hp))ready(bits,h); }
   else if(loadroom(LAY[i].day,hp)&&relight(bits,LAY[i].lo,LAY[i].hi,h))ready(bits,h);
 }
+/* a big picture that is already there (3840 x 1536, first row first) */
+void __cdecl dlx_hd_give(uint1 *bits,uint4 *big,uint4 h){ have=0; ispond=0; dlx_hd_fresh=1; if(!hp)hp=(uint4*)sub_463ff0(W0*H0*16); if(!hp||!bits)return; __builtin_memcpy(hp,big,W0*H0*16); ready(bits,h); }
 /* the sky over the Pond and the River by night (1 = clear, 2 = clouds): the blue and the clouds between the trees become a night sky with
    stars and a moon.  The light (deluxe_light.c) makes the whole picture darker afterwards, so the colors here are brighter than they will look. */
 #define SKYH 420
