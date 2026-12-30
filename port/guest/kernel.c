@@ -1,9 +1,12 @@
 /* memory, files, time, threads and errors, as KERNEL32 and NTDLL give them */
 #include "sys.h"
 /* ---- small helpers ---- */
-void *memcpy(void *d,const void *s,size_t n){ void *r=d; if(n>4096){ HOST(H_COPY,d,s,n); return r; } __asm__ volatile("cld; rep movsl; mov %3,%%ecx; rep movsb":"+D"(d),"+S"(s),"+c"((int){n/4}):"r"(n&3):"memory"); return r; }
-void *memmove(void *d,const void *s,size_t n){ if((char*)d<=(char*)s||(char*)d>=(char*)s+n)return memcpy(d,s,n); if(n>256){ HOST(H_COPY,d,s,n); return d; } while(n--)((char*)d)[n]=((char*)s)[n]; return d; }
-void *memset(void *d,int v,size_t n){ void *r=d; if(n>4096&&!((u32)d&3)){ u32 w=(v&255)*0x01010101u; HOST(H_FILL,d,w,n/4); d=(char*)d+(n&~3); n&=3; } __asm__ volatile("cld; rep stosb":"+D"(d),"+c"(n):"a"(v):"memory"); return r; }
+/* no "rep" here: the machine's cpu does those one step at a time */
+typedef u32 __attribute__((may_alias)) W32;
+#define PLAIN __attribute__((target("no-sse,no-mmx")))     /* leaves the big registers alone */
+PLAIN void *memcpy(void *d,const void *s,size_t n){ u8 *a=d; const u8 *b=s; if(n>1024){ HOST(H_COPY,d,s,n); return d; } for(;n>=16;n-=16,a+=16,b+=16){ u32 p=((W32*)b)[0],q=((W32*)b)[1],r=((W32*)b)[2],t=((W32*)b)[3]; ((W32*)a)[0]=p;((W32*)a)[1]=q;((W32*)a)[2]=r;((W32*)a)[3]=t; } for(;n>=4;n-=4,a+=4,b+=4)*(W32*)a=*(W32*)b; while(n--)*a++=*b++; return d; }
+void *memmove(void *d,const void *s,size_t n){ if((char*)d<=(char*)s||(char*)d>=(char*)s+n)return memcpy(d,s,n); if(n>1024){ HOST(H_COPY,d,s,n); return d; } while(n--)((char*)d)[n]=((char*)s)[n]; return d; }
+PLAIN void *memset(void *d,int v,size_t n){ u8 *a=d; u32 w=(v&255)*0x01010101u; if(n>1024){ HOST(H_NATIVE,16,d,n,v&255); return d; } for(;n>=16;n-=16,a+=16){ ((W32*)a)[0]=w;((W32*)a)[1]=w;((W32*)a)[2]=w;((W32*)a)[3]=w; } for(;n>=4;n-=4,a+=4)*(W32*)a=w; while(n--)*a++=v; return d; }
 int memcmp(const void *a,const void *b,size_t n){ const u8 *p=a,*q=b; for(;n;n--,p++,q++)if(*p!=*q)return *p-*q; return 0; }
 size_t strlen(const char *s){ size_t n=0; while(s[n])n++; return n; } int strcmp(const char *a,const char *b){ while(*a&&*a==*b)a++,b++; return (u8)*a-(u8)*b; } char *strchr(const char *s,int c){ for(;;s++){ if(*s==(char)c)return (char*)s; if(!*s)return 0; } }
 static int lw(int c){ return c>='A'&&c<='Z'?c+32:c; }
@@ -35,7 +38,7 @@ typedef struct Blk { u32 size,mark; struct Blk *next; u32 pad; } Blk;           
 #define MARK 0x5a5a1234u
 static Blk *freeb[32]; static u8 *arena,*arenaend; static int slot(u32 n){ int s=0; while((32u<<s)<n)s++; return s; }
 void *heap_get(u32 n,int zero){ Blk *b; u32 full; int s; if(n>0x40000000)return 0; if(n<=0x20000){ s=slot(n+16); full=32u<<s; if((b=freeb[s]))freeb[s]=b->next; else { if(arena+full>arenaend){ arena=(u8*)pages(0x400000); arenaend=arena?arena+0x400000:0; if(!arena)return 0; } b=(Blk*)arena; arena+=full; } } else { b=(Blk*)pages(n+16); if(!b)return 0; } b->size=n;b->mark=MARK; if(zero)memset(b+1,0,n); return b+1; }
-static Blk *blk(const void *p){ Blk *b=(Blk*)p-1; if(!p)return 0; if(b->mark!=MARK){ say("bad memory given back %x",p); return 0; } return b; }
+static Blk *blk(const void *p){ Blk *b=(Blk*)p-1; if(!p)return 0; if((u32)p<0x100000||(u32)p&7||b->mark!=MARK){ say("bad memory given back %x",p); return 0; } return b; }
 void give(void *p){ Blk *b=blk(p); int s; if(!b)return; b->mark=0; if(b->size<=0x20000){ s=slot(b->size+16); b->next=freeb[s]; freeb[s]=b; } else unpages((u32)b); }
 void *grab(u32 n){ return heap_get(n,1); }
 static void *regrab(void *p,u32 n,int zero){ Blk *b=blk(p); void *q; if(!b)return heap_get(n,zero); if(n<=b->size||(b->size<=0x20000&&n+16<=32u<<slot(b->size+16))){ u32 o=b->size; b->size=b->size<=0x20000||n>0x20000?n:b->size; if(zero&&n>o)memset((char*)p+o,0,n-o); return p; } q=heap_get(n,zero); if(q){ memcpy(q,p,b->size<n?b->size:n); give(p); } return q; }

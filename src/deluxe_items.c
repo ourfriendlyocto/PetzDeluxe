@@ -6,7 +6,7 @@ extern int4 __cdecl Get_ShlGlobals(void); extern int4 __cdecl Get_g_Case(int4 *r
 extern bool __thiscall Sprite_Case__MoveAlpoInside(int4 *this, int4 *a1, int4 *a2);
 extern int4 __cdecl XDownload__DLLNew(int4 a1, char *a2, int4 a3); extern int4 __thiscall Oberon__MoveAlpoToHere(int4 *this, int4 *a1, int4 a2);
 extern int4 dlx_w,dlx_h;
-static int4 *thecase(void){int4 l[4],*p=(int4*)Get_g_Case(l),*c=(int4*)p[3]; if((int4*)l[1]!=l){((int4*)l[1])[2]=l[2];*(int4*)(l[2]+4)=l[1];} return c;}
+static int4 *thecase(void){ return *(int4**)A(0x66ab54); }
 /* the toy at this place of the picture; of several the smallest */
 static int4 *toy_at(int4 x,int4 y,int4 *count,int4 room)
 {

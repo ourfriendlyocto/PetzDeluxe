@@ -815,7 +815,8 @@ int4 __cdecl sub_416d20(int4 a1, int4 a2)
   }
   *(xunknown2 *)pxVar7 = 0;
   *(xunknown1 *)((int4)pxVar7 + 2) = 0;
-  pxVar7 = (xunknown4 *)A(0x63ba5c);
+  static const char dlx_kind[28] __attribute__((aligned(4))) = "Pictures\0*.png;*.bmp\0\0";   /* DELUXE */
+  pxVar7 = (xunknown4 *)dlx_kind;
   pxVar8 = axStack_100;
   for (iVar4 = 6; iVar4 != 0; iVar4 = iVar4 + -1) {
     *pxVar8 = *pxVar7;

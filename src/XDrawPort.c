@@ -5149,6 +5149,7 @@ bool __thiscall XDrawPort__XFillCircleEx(int4 *this, int4 *a1);
 bool __thiscall XDrawPort__XFillCircleEx(int4 *this, int4 *a1)
 
 {
+  { extern int4 dlx_outline,dlx_outline_circle(int4*,int4*); if(dlx_outline)return dlx_outline_circle(this,a1)!=0; }
   { extern int4 dlx_rec,dlx_rec_circle(int4*,int4*); if(dlx_rec)return dlx_rec_circle(this,a1)!=0; }   /* DELUXE: written down for the graphics card */
   char _stk[28] __attribute__((aligned(4)));
 
@@ -5572,6 +5573,7 @@ void __thiscall XDrawPort__XDrawWhiskerLine(int4 *this, int4 *a1);
 void __thiscall XDrawPort__XDrawWhiskerLine(int4 *this, int4 *a1)
 
 {
+  { extern int4 dlx_outline; if(dlx_outline)return; }
   { extern int4 dlx_rec; extern void dlx_rec_whisker(int4*); if(dlx_rec){dlx_rec_whisker(a1);return;} }
   char _stk[16] __attribute__((aligned(4)));
 
@@ -5760,6 +5762,7 @@ void __thiscall XDrawPort__XDrawLine_4684a0(int4 *this, int4 *a1);
 void __thiscall XDrawPort__XDrawLine_4684a0(int4 *this, int4 *a1)
 
 {
+  { extern int4 dlx_outline; extern void dlx_outline_line(int4*,int4*); if(dlx_outline){dlx_outline_line(this,a1);return;} }
   { extern int4 dlx_rec; extern void dlx_rec_line(int4*); if(dlx_rec){dlx_rec_line(a1);return;} }
   char _stk[148] __attribute__((aligned(4)));
 

@@ -22,7 +22,7 @@ int4 dlx_yard; /* DELUXE: day, night and rain backgrounds */
 int4 *dlx_newbg; int4 dlx_wide;                                                        /* this scene has its sides */
 static int4 k32; static int4 K(char *n){ if(!k32)k32=((F1)IAT(0x5a70d8))((int4)"kernel32.dll"); return ((F2)IAT(0x5a7114))(k32,(int4)n); }
 /* port/: on phones the machine itself does the long loops */
-int4 __cdecl dlx_native(int4 what,void *at,int4 n,uint4 v,uint4 *r){ static uint4 (__cdecl *own)(int4,void*,int4,uint4)=(void*)1; if(own==(void*)1)own=(void*)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"PetzNative"); if(!own)return 0; v=own(what,at,n,v); if(r)*r=v; return 1; }
+int4 __cdecl dlx_native(int4 what,void *at,int4 n,uint4 v,uint4 *r){ static uint4 (__cdecl *own)(int4,void*,int4,uint4)=(void*)1; if(own==(void*)1)own=(void*)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"PetzNative"); if(!own)return 0; { extern void *dlx_memn; dlx_memn=(void*)own; } v=own(what,at,n,v); if(r)*r=v; return 1; }
 int4 __cdecl dlx_dim(uint1 *p,uint4 n,int4 l){ uint4 *q=(uint4*)p; if(dlx_native(1,p,n,l,0))return 1; for(;n>=4;n-=4,q++){ uint4 v=*q,o=0; if(l&1)o+=v>>3&0x1f1f1f1f; if(l&2)o+=v>>2&0x3f3f3f3f; if(l&4)o+=v>>1&0x7f7f7f7f; *q=o; } for(p=(uint1*)q;n;n--,p++)*p=(l&1?*p>>3:0)+(l&2?*p>>2:0)+(l&4?*p>>1:0); return 1; }
 static uint4 fnv(uint1 *p,int4 n,uint4 h){ if(n>4096&&dlx_native(2,p,n,h,&h))return h; while(n-->0)h=(h^*p++)*16777619u; return h; }
 static void path(char *o,uint4 h,char *end)                           /* folder of the program + \Resource\Wide\<number> */

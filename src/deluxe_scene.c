@@ -20,7 +20,7 @@ typedef struct {
   int side,height,span,wet,shake,stroke,leaving,length,retry,away;
   int4 *model,parts[2];
   Fishing session;
-  int fishing,idle,barx,bary,turn,acts,actstep,dip,swipe,since,wetage,soak,soakt,fell,reached,leap,lx0,ly0,lx1,ly1,wl,deer,wx,wy,look;
+  int fishing,idle,barx,bary,turn,acts,actstep,dip,swipe,since,wetage,soak,soakt,fell,reached,leap,lx0,ly0,lx1,ly1,wl,deer,wx,wy,look,timid,paddle,fx,fy;      /* timid: 1 deer, 2 bunny, 3 pig: they drink, but they do not fish */
 } Visitor;
 #define NS 16
 static Visitor slots[NS];
@@ -44,6 +44,7 @@ static int dlx_is_wave(int4 *sprite){                                  /* Sprite
   const char *n=(char*)c[3]+8,*w=".?AVSprite_Wave@@"; for(int i=0;w[i];i++)if(n[i]!=w[i])return 0; known=v; return 1;
 }
 int dlx_skip_scenery(int4 *sprite){
+  { extern int4 dlx_knight_waits(int4*); if(sprite&&dlx_knight_waits(sprite))return 1; }
   if(!sprite||!environmentSize)return 0;
   int4 *a=*(int4**)A(0x66a820);
   if(a&&a==beachArea&&dlx_pond_open)return dlx_is_wave(sprite);
@@ -329,7 +330,7 @@ extern void __cdecl dlx_wish(int4 *pet,int4 goal,int4 prio);
 extern int4 __cdecl dlx_goal(int4 *pet);
 extern void dlx_fish_init(void);
 extern int4 __cdecl Get_g_Case(int4*);
-static int4 *thecase(void){int4 l[4],*p=(int4*)Get_g_Case(l),*c=(int4*)p[3]; if((int4*)l[1]!=l){((int4*)l[1])[2]=l[2];*(int4*)(l[2]+4)=l[1];} return c;}
+static int4 *thecase(void){ return *(int4**)A(0x66ab54); }
 #define EXPLORE 26
 static uint4 rnd(int n){ randomState=randomState*1664525u+1013904223u; return (randomState>>8)%n; }
 /* the pet door must open on land */
@@ -415,10 +416,10 @@ int4 dlx_trip(int4 *p,int4 n,int4 *x,int4 *y)
     case 4: *x=v->tside>0?dlx_act[3]:128-dlx_act[3]; return TURN;
     case 7: *x=8; return JUMP;
     /* two calm movements of the game: nose at the water, and the stare of a stalking cat; the paw is ours (pawing) */
-    case 8: v->phase=2; v->since=0; if(!v->deer&&!v->session.ticks){pond_begin(&v->session,&randomState,1);v->length=v->session.ticks;v->left=v->session.ticks;}
+    case 8: v->phase=2; v->since=0; if(!v->deer&&!v->timid&&!v->session.ticks){pond_begin(&v->session,&randomState,1);v->length=v->session.ticks;v->left=v->session.ticks;}
             *x=0x1a2; return ACT;
     case 12: v->since=0; *x=0x1cf; return ACT;
-    case 10: case 11: *x=v->deer?(--v->laps>0?8:16):!v->session.ticks?16:12; return JUMP;
+    case 10: case 11: *x=v->deer||v->timid?(--v->laps>0?8:16):!v->session.ticks?16:12; return JUMP;
     case 14: case 15: *x=!v->session.ticks?16:rnd(3)?12:8; return JUMP;
     case 16: v->phase=3; stop(v); return END;
   }
@@ -435,6 +436,18 @@ static void leap(int4 *p,Visitor *v,int4 *r){                          /* a big 
   int dx=x-v->x,dy=y-v->y; int4 b[4]={r[0]+dx,r[1]+dy,r[2]+dx,r[3]+dy}; ((void(__thiscall*)(int4*,int4*))VT(p,0x2c))(p,b);
   v->x=x;v->y=y;v->px=x;v->py=y;
 }
+/* Deer swim well and calmly, rabbits can but do not like it: neither hisses nor jumps out like a cat.  They paddle to the nearest
+   bank with their heads up, climb out and shake themselves.  fx, fy = where it is, 16 times finer */
+static void paddle(int4 *p,Visitor *v,int4 *r){
+  int speed=v->timid==2?46:v->timid==3?46:64,side=v->paddle>0?1:-1,bx=v->fx/16,by=bankY(bx,side)-side*16,dy=by*16-v->fy,t=++v->wetage;
+  if(t<10)speed=speed*t/10; v->fy+=clamp(dy,-speed,speed); v->fx+=(v->lx1*16-v->fx>0?1:-1)*(dist(v->lx1*16-v->fx)>speed?speed/2:0);
+  int x=v->fx/16,y=v->fy/16,dx=x-v->x,d=y-v->y; int4 b[4]={r[0]+dx,r[1]+d,r[2]+dx,r[3]+d}; ((void(__thiscall*)(int4*,int4*))VT(p,0x2c))(p,b);
+  v->lastdx=v->lx1>x?1:-1; v->x=x;v->y=y;v->px=x;v->py=y; if(v->splash)v->splash--; v->shake=0;v->fishing=0;v->look=0;
+  v->wet=(y-bankY(x,side))*side>2; if(v->wet&&t%26==0){v->splash=8;v->sx=x-v->lastdx*v->rw/3;v->sy=y-8;}
+  { int w=y-LV(v); v->wl+=(w*16-v->wl)/4; }
+  { int a=((int4(__thiscall*)(int4*,int4*))VT(p,0x374))(p,p),goal=(side>0?128:0)+(v->lastdx>0?-44:44)*side-a; goal=(goal%256+384)%256-128; if(goal-v->turn>128)v->turn+=256; else if(goal-v->turn<-128)v->turn-=256; v->turn+=clamp(goal-v->turn,-12,12); }
+  if(dist(by*16-v->fy)<16||t>500){ v->paddle=0;v->wetage=0;v->wet=0;v->splash=14;v->sx=x;v->sy=y;v->shake=34;v->wait=600+rnd(900); { int4 *m=(int4*)p[0xf54]; ((void(__thiscall*)(int4*))VT(m,0x58))(m); } }
+}
 static void watch(int4 *p,Visitor *v){
   int4 *r=p+0x50;
   v->model=(int4*)p[0xc20];
@@ -443,6 +456,7 @@ static void watch(int4 *p,Visitor *v){
   v->height=clamp(r[3]-r[1],38,300);
   v->span=clamp((r[2]-r[0])/2,18,215);
   v->dog=((int4(__thiscall*)(int4*,int4))VT(p,0xe8))(p,1)==52;
+  { extern int4 __cdecl dlx_species(int4*); int k=dlx_species((int4*)((char*)p+0x3694)); v->timid=k==0?1:k==2?2:k==3&&!v->dog?3:0; }
   if(v->show)v->show--;
   if(v->retry)v->retry--;
   if(v->wait)v->wait--;
@@ -454,7 +468,7 @@ static void watch(int4 *p,Visitor *v){
     if(v->going?v->away>8:v->away%25==0){ if(++v->again>(v->prio>99?14:9))stop(v); else {v->going=v->away=0;if(!(v->dog&&v->phase==3))v->phase=1; dlx_wish(p,EXPLORE,v->prio);} }
   }
   if(v->phase&&away)stop(v);
-  if(away){v->stroke=0;v->leap=0;v->fell=p==*(int4**)A(0x66a094);}
+  if(away){v->stroke=0;v->leap=0;v->paddle=0;v->fell=p==*(int4**)A(0x66a094);}
   /* how far away: the higher in the picture, the smaller */
   int st=p[0xf41],fly=st==10||st==14||st==16||st==0x48||st==0x2f||st==0x31,want=1024;
   if(!away&&!fly)v->floor=p[0x125a]&&st==0x30?BENCH_FEET:v->y;
@@ -468,11 +482,14 @@ static void watch(int4 *p,Visitor *v){
   if(onBridge(v->x))depth=-250;
   if(!v->wet||depth>4)v->side=side;
   if(v->leap){leap(p,v,r);return;}
+  if(v->paddle){paddle(p,v,r);return;}
   if((st==10||st==16)&&!v->dog){                                       /* let go over the water by hand: in it goes; out of the pet door: down on the shore */
     if(v->fell){v->fell=depth>-8?2:1; if(depth>-8&&!(v->y==oy&&depth>6))return;}
     else { if(depth>-8){ int up=clamp(depth+10,0,34)*side; int4 b[4]={r[0],r[1]-up,r[2],r[3]-up}; ((void(__thiscall*)(int4*,int4*))VT(p,0x2c))(p,b); } return; } }
   if(fly&&v->fell!=2){v->wet=0;return;}
-  if(v->fell&&!v->dog){ int in=v->fell==2; v->fell=0; if(in&&depth>-2){                       /* a cat in the water: out, at once */
+  if(v->fell&&!v->dog){ int in=v->fell==2; v->fell=0; if(in&&depth>-2){
+      if(v->timid||v->deer==1){ v->paddle=side;v->fx=v->x*16;v->fy=v->y*16;v->lx1=place_at(v->x+(int)rnd(240)-120);v->wetage=0;v->wl=(v->y-LV(v)*2/3)*16;v->splash=14;v->sx=v->x;v->sy=v->y-8;v->wet=1; paddle(p,v,r); return; }
+      /* a cat in the water: out, at once */
       v->leap=1;v->lx0=v->x;v->ly0=v->y;v->lx1=place_at(v->x+(int)rnd(120)-60);v->ly1=bankY(v->lx1,side)-side*(34+(int)rnd(26));v->wl=(v->y-LV(v))*16;
       v->splash=14;v->sx=v->x;v->sy=v->y-8; leap(p,v,r); return; } }
   if(st!=0x30&&dlx_pond_blocked(v->x,v->y)){                           /* its way leads across the back of the bench: round it */
@@ -524,7 +541,7 @@ static void watch(int4 *p,Visitor *v){
     a=((face-a)%256+384)%256-128; if(!v->dog&&v->phase==2&&!v->away)goal=a>30?a-30:a<-30?a+30:0;
     if(goal-v->turn>128)v->turn+=256; else if(goal-v->turn<-128)v->turn-=256;
     v->turn+=clamp(goal-v->turn,-14,14); if(!goal&&dist(v->turn)<3)v->turn=0; }
-  { int want=!v->fishing&&!(v->deer&&v->phase==2)||v->away?0:v->dip||v->swipe?1024:(step+v->id*37)%300<40?250:940;      /* its eyes are on the water, now and then it looks up */
+  { int want=!v->fishing&&!((v->deer||v->timid)&&v->phase==2)||v->away?0:v->dip||v->swipe?1024:(step+v->id*37)%300<40?250:940;      /* its eyes are on the water, now and then it looks up */
     v->look+=clamp(want-v->look,-90,90); }
   v->since++;
   if(v->fishing){
@@ -568,7 +585,7 @@ static int4 *near(int4 *area,int catz,int anybody,Visitor **who){
     int4 *p=dlx_out_pet(i);Visitor *v;
     if(!p||p[0xed9]!=(int4)area||*(uint1*)((char*)p+0x136))continue;
     v=visitor(*(int2*)((char*)p+0x3694)); if(!free_(p,v)&&!(anybody&&v&&v->phase==1&&v->model))continue;
-    if(v->dog&&catz)continue;
+    if(v->dog&&catz||v->timid)continue;
     d=dist(v->x-spot)+(v->dog?100000:0)+(direction(v->x,v->y)!=bank?1500:0); if(d<bd){bd=d;best=p;*who=v;}
   }
   return best;
@@ -608,6 +625,7 @@ void dlx_pond_tick(void){
   int4 *area=*(int4**)A(0x66a820);
   { extern void __cdecl dlx_award_tick(void); dlx_award_tick(); }
   { extern int4 dlx_lay_todo; extern void __cdecl dlx_lay_tick(void); extern void __cdecl dlx_lay_pins(void); dlx_lay_pins(); if(dlx_lay_todo)dlx_lay_tick(); }
+  { extern void dlx_debug_aim(void); dlx_debug_aim(); }
   { extern char dlx_say[]; extern void dlx_debug_tick(void); if(dlx_say[0]){dlx_debug_tick(); return;} }
   if(area&&area==salonArea)salon(area);
   if(!*(int4*)(Get_ShlGlobals()+0x550)){ extern void dlx_guests_tick(int4*); dlx_guests_tick(area); }
@@ -847,7 +865,7 @@ static void soaked(uint4 *px,int x0,int y0,int x1,int y1){
       const uint1 *bits=dlx_pond_open==OCEAN?seabits:backup?backup+54:0; if(bits)bits+=(767-j)*5760;
       for(int k=k0;k<k9;k++){
         for(int u=0;u<nh;u++)if(k>=hide[u][0]&&k<=hide[u][1]){ k=hide[u][1]+1; u=-1; } if(k>=k9)break;
-        if(!water(k-margin,j))continue;
+        if(j<wtop[k]||j>wend[k])continue;
         int q=clamp(k-margin+448+sway,0,1919); const uint1 *b=bits?bits+q*3:0;
         uint4 w=b?(b[0]|(b[1]<<8)|(b[2]<<16)):0x6f9f9c,*pixel=px+j*dlx_w+k,c=*pixel;
         *pixel=(((w&0xff00ff)*a+(c&0xff00ff)*(256-a))>>8&0xff00ff)|(((w&0xff00)*a+(c&0xff00)*(256-a))>>8&0xff00)|0xff000000;

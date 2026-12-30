@@ -19,7 +19,7 @@ extern int4 __cdecl dlx_dib(int4 w,int4 h,uint4 **px); extern void __cdecl dlx_f
 extern void __cdecl dlx_ui_close(void); extern int4 __cdecl dlx_ui_lists(void); extern void __cdecl dlx_case_col(int4 *c,int4 col);
 extern void __cdecl dlx_box(int4 dc,int4 x0,int4 y0,int4 x1,int4 y1,uint4 c); extern void __cdecl dlx_frame(int4 dc,int4 x,int4 y,int4 w,int4 h); extern uint4 __cdecl dlx_mix(uint4 a,uint4 b,int4 n);
 static int4 cr(uint4 c){return (c&0xff)<<16|(c&0xff00)|(c>>16&0xff);}
-static int4 *thecase(void){int4 l[4],*p=(int4*)Get_g_Case(l),*c=(int4*)p[3]; if((int4*)l[1]!=l){((int4*)l[1])[2]=l[2];*(int4*)(l[2]+4)=l[1];} return c;}
+static int4 *thecase(void){ return *(int4**)A(0x66ab54); }
 static int4 low(int4 c){return c>='A'&&c<='Z'?c+32:c;}
 static void text(int4 dc,char *s,int4 x0,int4 y0,int4 x1,int4 y1,int4 how,uint4 c)
 { int4 r[4]={x0,y0,x1,y1}; ((F2)IAT(0x5a708c))(dc,1); ((F2)IAT(0x5a70a4))(dc,cr(c)); ((F5)IAT(0x5a75f0))(dc,(int4)s,-1,(int4)r,how|0x800); }

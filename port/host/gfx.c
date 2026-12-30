@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /* copying pictures, done by the machine itself: the same as dc_blit in guest/gdi.c and scale in src/deluxe_view.c, only not translated */
 #include <stdint.h>
 #include <string.h>
@@ -25,6 +26,42 @@ void gfx_view(uint8_t *g,const HView *v)
   for(y=v->y0;y<v->y1;y++){ u32 *o=(u32*)(g+v->out)+(size_t)y*v->dw; const u32 *a=(u32*)(g+v->in)+(size_t)ty[y]*v->sw,*b=a+v->sw,*src; int f=wy[y]; if(prev&&ty[y]==pa&&f==pw){ memcpy(o+v->x0,prev+v->x0,(v->x1-v->x0)*4); continue; }
     if(!f)src=a; else if(f==256)src=b; else { for(x=s0;x<s1;x++)line[x]=mixp(a[x],b[x],f); src=line; } for(x=v->x0;x<v->x1;x++){ int q=wx[x]; const u32 *s=src+tx[x]; o[x]=q==0?s[0]:q==256?s[1]:mixp(s[0],s[1],q); } prev=o;pa=ty[y];pw=f; } }
 /* long loops over a picture that the game asks for: 1 = darker (v/8 of the light, as sub_43e770 rounds it), 2 = the picture's number (FNV) */
+/* the sea at the Beach is a piece of plain C: the very same file, made for this machine */
+#define SEATEST
+#define dlx_sea host_sea
+#define dlx_sea_edge host_sea_edge
+#define dlx_sea_new host_sea_new
+#define __cdecl
+#include "../../src/deluxe_sea.c"
+/* a day picture in the light of the night picture (src/deluxe_hd.c relight) */
+#define LW 1920
+#define LH 768
+static void soft(uint16_t *a,uint16_t *t)
+{ int k,x,y,c; static uint32_t s[LW*3];
+  for(k=0;k<3;k++){ for(y=0;y<LH;y++)for(c=0;c<3;c++){ uint16_t *p=a+y*LW*3+c,*o=t+y*LW*3+c; uint32_t v=p[0]*4; for(x=1;x<4;x++)v+=p[x*3]; for(x=0;x<LW;x++){ o[x*3]=v*9363>>16; v+=p[(x+4<LW?x+4:LW-1)*3]; v-=p[(x-3>0?x-3:0)*3]; } }
+    for(x=0;x<LW*3;x++)s[x]=t[x]*4+t[LW*3+x]+t[LW*6+x]+t[LW*9+x]; for(y=0;y<LH;y++){ uint16_t *o=a+y*LW*3,*in=t+(y+4<LH?y+4:LH-1)*LW*3,*out=t+(y-3>0?y-3:0)*LW*3; for(x=0;x<LW*3;x++){ o[x]=s[x]*9363>>16; s[x]+=in[x]; s[x]-=out[x]; } } } }
+static int relight(uint32_t *hp,const uint8_t *bits)
+{ int n=LW*LH*3,x,y,c; uint16_t *d=malloc(n*2),*g=malloc(n*2),*t=malloc(n*2); if(!d||!g||!t){ free(d);free(g);free(t); return 0; }
+  for(y=0;y<LH;y++){ const uint32_t *p=hp+y*2*LW*2; const uint8_t *b=bits+(LH-1-y)*LW*3; uint16_t *o=d+y*LW*3,*q=g+y*LW*3; for(x=0;x<LW;x++,p+=2,b+=3,o+=3,q+=3)for(c=0;c<3;c++){ int s=c*8; o[c]=((p[0]>>s&255)+(p[1]>>s&255)+(p[LW*2]>>s&255)+(p[LW*2+1]>>s&255)+16)*4; q[c]=(b[c]+4)*16; } }
+  soft(d,t); soft(g,t); for(x=0;x<n;x++){ uint32_t v=((uint32_t)g[x]<<12)/(d[x]?d[x]:1); g[x]=v>65535?65535:v; } free(d); free(t);
+  for(y=0;y<LH*2;y++){ int y0=y/2,y1=y&1?y0+1:y0-1; uint32_t *p=hp+(size_t)y*LW*2; uint16_t *a=g+y0*LW*3,*b; if(y1<0)y1=0; if(y1>=LH)y1=LH-1; b=g+y1*LW*3;
+    for(x=0;x<LW*2;x++){ int i=x/2*3,j=(x&1?x/2+1:x/2-1)*3; uint32_t v=p[x],o=0; if(j<0)j=0; if(j>=LW*3)j=LW*3-3;
+      for(c=0;c<3;c++){ int q=((a[i+c]*3+a[j+c])*3+b[i+c]*3+b[j+c])>>4,w=((int)((v>>c*8&255)+4)*q>>12)-4; o|=(uint32_t)(w<0?0:w>255?255:w)<<c*8; } p[x]=o; } }
+  free(g); return 1; }
+/* a layer of its own size over the finished picture: q = out, its width, x0 y0 x1 y1 (what may change), layer, its row, its w h, place (1/65536 dots), size (1/65536), kind 0 = one color is nothing, 1 = colors already weakened by their alpha */
+static void overlay(uint8_t *g,uint32_t *q)
+{ uint32_t *out=(uint32_t*)(g+q[0]),*src=(uint32_t*)(g+q[6]); int W=q[1],x0=q[2],y0=q[3],x1=q[4],y1=q[5],st=q[7],sw=q[8],sh=q[9],kind=q[13],x,y,i; double ox=(int)q[10]/65536.,oy=(int)q[11]/65536.,z=(int)q[12]/65536.; static int *ax,*fx,room; if(z<=0||sw<2||sh<2)return;
+  { int a=(int)(ox-.001),b=(int)(ox+sw*z+1),c=(int)(oy-.001),d=(int)(oy+sh*z+1); if(x0<a)x0=a; if(x1>b)x1=b; if(y0<c)y0=c; if(y1>d)y1=d; if(x0<0)x0=0; if(y0<0)y0=0; } if(x0>=x1||y0>=y1)return;
+  if(room<x1){ room=x1+256; ax=realloc(ax,room*sizeof(int)); fx=realloc(fx,room*sizeof(int)); }
+  #define AT(v,o,n,A,F) { double u_=((v)+.5-(o))/z-.5,f_; int a_=(int)(u_+1)-1; f_=u_-a_; if(z>1){ f_=(f_-.5)*z+.5; if(f_<0)f_=0; if(f_>1)f_=1; } if(a_<0){a_=0;f_=0;} if(a_>(n)-2){a_=(n)-2;f_=1;} A=a_; F=(int)(f_*256+.5); }
+  for(x=x0;x<x1;x++)AT(x,ox,sw,ax[x],fx[x])
+  for(y=y0;y<y1;y++){ int a,f; uint32_t *r,*s,*o=out+(size_t)y*W; AT(y,oy,sh,a,f) r=src+(size_t)a*st; s=r+st;
+    for(x=x0;x<x1;x++){ uint32_t *p=r+ax[x],*t=s+ax[x],v[4]={p[0],p[1],t[0],t[1]}; int u=fx[x],w[4],c[4]={0,0,0,0},al;
+      if(!kind){ if((v[0]&0xffffff)==0xff00ff&&v[0]==v[1]&&v[0]==v[2]&&v[0]==v[3])continue; for(i=0;i<4;i++)v[i]=(v[i]&0xffffff)==0xff00ff?0:v[i]|0xff000000; } else if(!(v[0]|v[1]|v[2]|v[3]))continue;
+      if(v[0]==v[1]&&v[0]==v[2]&&v[0]==v[3]&&v[0]>>24==255){ o[x]=v[0]; continue; }
+      w[0]=(256-u)*(256-f);w[1]=u*(256-f);w[2]=(256-u)*f;w[3]=u*f; for(i=0;i<4;i++){ c[0]+=(v[i]&255)*w[i]>>8;c[1]+=(v[i]>>8&255)*w[i]>>8;c[2]+=(v[i]>>16&255)*w[i]>>8;c[3]+=(v[i]>>24)*w[i]>>8; }
+      al=65280-c[3]; if(al<0)al=0; al=al*256/65280; { uint32_t b=o[x]; int R=(c[2]+(int)(b>>16&255)*al)>>8,G=(c[1]+(int)(b>>8&255)*al)>>8,B=(c[0]+(int)(b&255)*al)>>8; o[x]=0xff000000|(R>255?255:R)<<16|(G>255?255:G)<<8|(B>255?255:B); } } } }
+extern int plat_ask(int what);
 uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
 { uint32_t i;
   if(what==3)                                                           /* a packed picture with see-through parts (sub_43a970): numbers of colors, colors, or colors with soft edges */
@@ -36,6 +73,14 @@ uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
   if(what==1){ uint8_t t[256]; for(i=0;i<256;i++)t[i]=(v&1?i>>3:0)+(v&2?i>>2:0)+(v&4?i>>1:0); for(i=0;i<n;i++)p[i]=t[p[i]]; return 1; }
   if(what==4){ uint32_t *q=(uint32_t*)p; uint8_t *d=g+q[0],*z=g+q[1],*t=g+q[2]; for(i=0;i<n;i++)d[i]=t[z[i]]; return 1; }      /* every number through a table */
   if(what==2){ for(i=0;i<n;i++)v=(v^p[i])*16777619u; return v; }
+  if(what==6){ uint32_t *q=(uint32_t*)p; host_sea(g+q[0],g+q[1],(int)q[2],(int)q[3],(int)q[4],(int)q[5]); return 1; }
+  if(what==7){ uint32_t *q=(uint32_t*)p; return relight((uint32_t*)(g+q[0]),g+q[1]); }
+  if(what==15){ uint32_t *q=(uint32_t*)p; memmove(g+q[0],g+q[1],n); return 1; }
+  if(what==16){ memset(p,(int)v,n); return 1; }
+  if(what==13){ uint32_t *q=(uint32_t*)p,x,y,W=q[3],H=q[4]; int st=(int)q[1]; uint8_t *b=g+q[0]; uint32_t *o=(uint32_t*)(g+q[2]); for(y=0;y<H;y++,b-=st)for(x=0;x<W;x++)*o++=b[x*3]|b[x*3+1]<<8|b[x*3+2]<<16|0xff000000u; return 1; }      /* 24 bit, last row first -> dots */
+  if(what==14){ uint32_t *k=(uint32_t*)p,*w=(uint32_t*)(g+v),h=2166136261u; for(i=0;i<n;i++){ uint32_t a=k[i],b=w[i]; if(a!=b){ int c=(int)(b>>8&255)-(int)(a>>8&255),d=(int)(b&255)-(int)(a&255); if(d<c)c=d; if(c<0)c=0; k[i]=c>254?0:(a&0xffffff)|(uint32_t)(255-c)<<24; } h=(h^k[i])*16777619u; } return h; }      /* on black and on white -> with its alpha; the answer tells whether it is still the same */
+  if(what==8){ overlay(g,(uint32_t*)p); return 1; }
+  if(what==9)return plat_ask((int)v);                                   /* questions to the phone, see plat.h */
   if(what==5)                                                           /* a room twice as big plus its detail (deluxe_hd.c, detail) */
   { uint32_t *q=(uint32_t*)p,W=n,H=v,y; uint8_t *bits=g+q[1],*lit=q[2]?g+q[2]:0;
     for(y=0;y<H*2;y++){ int y0=y/2,y1=y&1?y0+1:y0-1,x,c,r=y/120; uint8_t *a,*b,*o=g+q[0]+(size_t)y*W*8; if(y1<0)y1=0; if(y1>=(int)H)y1=H-1; if(r>12)r=12; a=bits+(H-1-y0)*W*3; b=bits+(H-1-y1)*W*3;

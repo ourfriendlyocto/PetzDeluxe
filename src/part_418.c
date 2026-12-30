@@ -548,7 +548,7 @@ code_r0x004190ea:
           iVar10 = 0;
           iVar7 = 0;
           iVar6 = Get_ShlGlobals();
-          ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)aiStack_20c),(int4)(A(0x63ba84)),(int4)(iVar6 + 0x38),(int4)(iVar7));
+          ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)aiStack_20c),(int4)("%s\\PetzPix\\petz%d.png"),(int4)(iVar6 + 0x38),(int4)(iVar7));
           pcVar3 = pcRam005a7394;
           iVar6 = ((int4(__attribute__((cdecl))*)(int4,int4))(*(int4*)A(0x5a7394)))((int4)((int4)aiStack_20c),(int4)(A(0x63b79c)));
           if (iVar6 != 0) {
@@ -561,7 +561,7 @@ code_r0x004190ea:
               iVar7 = (int4)iVar10;
               iVar6 = iVar7;
               iVar12 = Get_ShlGlobals();
-              ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)aiStack_20c),(int4)(A(0x63ba84)),(int4)(iVar12 + 0x38),(int4)(iVar6));
+              ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)aiStack_20c),(int4)("%s\\PetzPix\\petz%d.png"),(int4)(iVar12 + 0x38),(int4)(iVar6));
               iVar6 = ((int4(__attribute__((cdecl))*)(int4,int4))(*(int4*)A(0x5a7394)))((int4)((int4)aiStack_20c),(int4)(A(0x63b79c)));
             } while (iVar6 != 0);
           }

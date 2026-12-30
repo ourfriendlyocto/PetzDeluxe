@@ -111,6 +111,7 @@ static void read(Panel *p,int4 menu)
     if(t->icon&&!p->iconw)p->iconw=30; if(t->color)p->iconw=0;
     p->n++;
   }
+  { extern int4 dlx_port; if(dlx_port)for(i=0;i<p->n;i++)if(p->it[i].id==0x2b0b){ for(p->n--,j=i;j<p->n;j++)p->it[j]=p->it[j+1]; break; } }      /* no desktop to go to on a phone */
   while(p->n&&p->it[p->n-1].sep)p->n--;
   extern int4 __thiscall Oberon__GetArea(int4*,char*);
   if(wm&&menu==wm[0x17])fishingRows(p,Oberon__GetArea((int4*)A(0x66a810),"The Pond"),Oberon__GetArea((int4*)A(0x66a810),"The River"));

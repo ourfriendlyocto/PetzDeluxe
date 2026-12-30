@@ -18,6 +18,10 @@ extern void __cdecl PetzDelete(void *p); extern int4 __cdecl sub_463ff0(int4 siz
 
 extern void __cdecl dlx_note(const char *s,int4 n); extern void __cdecl dlx_beat(void); extern void __cdecl dlx_guard_init(void); extern void __cdecl dlx_started(void);
 extern void __cdecl dlx_desk_tick(void); extern int4 __cdecl dlx_desk_message(int4 w,uint4 msg,uint4 wp,int4 l);
+int4 dlx_phone,dlx_port;                              /* the game runs without Windows (port/); on a phone: bigger lists and windows, a bigger case, nothing that needs Windows */
+extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 __cdecl dlx_ask(int4 what){ uint4 r=0; if(!dlx_port)return 0; dlx_native(9,0,0,what,&r); return (int4)r; }
+extern int4 __cdecl dlx_case_at(float*,float*,float*,int4*); extern const uint4 *__cdecl dlx_case_board(int4*); extern int4 dlx_case_pct;
+int4 __cdecl dlx_ask_at(int4 what,const void *at){ uint4 r=0; if(!dlx_port)return 0; dlx_native(what,(void*)at,0,0,&r); return (int4)r; }
 int4 dlx_hole;                                       /* a new room is there, but nothing is painted between its sides yet: the last picture stays until then */
 static int4 redo,running;                          /* the window has to be measured again (done by the timer, never while a scene is loading) */
 int4 dlx_w=1024, dlx_h=768;                         /* size of the game's picture */
@@ -56,12 +60,22 @@ static void table(short *t,short *w,int4 d,int4 s)  /* which two dots a dot of t
     if(d>s){ f=(f-128)*d/s+128; if(f<0)f=0; if(f>256)f=256; }
     if(a<0){a=0;f=0;} if(a>=s-1){a=s-2;f=256;} t[i]=a; w[i]=f; } }
 
+extern int4 dlx_showfps; extern void __cdecl dlx_fps_draw(uint4 *px,int4 x0,int4 y0,int4 x1,int4 y1);
 extern void __cdecl dlx_hd_draw(uint4 *s,uint4 *o,int4 dw,int4 dh,int4 X0,int4 Y0,int4 X1,int4 Y1);
+static void lay_at(void); static float Lx,Ly,Lu; static int4 mainw(void); static uint4 *opx;
+/* phone: the case and the lists have a size of their own, they are laid over the finished picture */
+static void over(int4 X0,int4 Y0,int4 X1,int4 Y1)
+{
+  int4 r[4]; float a,b,z,kx=(float)dw/dlx_w,ky=(float)dh/dlx_h; const uint4 *c; if(!dlx_phone||dlx_desk)return;
+  if(dlx_case_at(&a,&b,&z,r)&&(c=dlx_case_board(r))){ int4 q[14]={(int4)opx,dw,X0,Y0,X1,Y1,(int4)c,r[2]-r[0],r[2]-r[0],r[3]-r[1],(int4)((a+r[0]*z)*kx*65536),(int4)((b+r[1]*z)*ky*65536),(int4)(z*ky*65536),1}; dlx_native(8,q,0,0,0); }
+  if(lon&&lpx){ int4 q[14]={(int4)opx,dw,X0,Y0,X1,Y1,(int4)lpx,dlx_w,dlx_w,dlx_h,(int4)(Lx*kx*65536),(int4)(Ly*ky*65536),(int4)(Lu*ky*65536),0}; dlx_native(8,q,0,0,0); }
+  if(dlx_showfps)dlx_fps_draw(opx,X0,Y0,X1,Y1);
+}
 static void scale(int4 x0,int4 y0,int4 x1,int4 y1)  /* part of the frame -> the scaled picture; gives back nothing, x0.. in frame dots */
 {
   int4 X0=(x0-1)*dw/dlx_w-1,X1=(x1+1)*dw/dlx_w+2,Y0=(y0-1)*dh/dlx_h-1,Y1=(y1+1)*dh/dlx_h+2,x,y; __m128i z=_mm_setzero_si128();
   if(X0<0)X0=0; if(Y0<0)Y0=0; if(X1>dw)X1=dw; if(Y1>dh)Y1=dh; if(X0>=X1||Y0>=Y1)return;
-  { static void (__cdecl *own)(int4*)=(void*)1; if(own==(void*)1)own=(void*)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"PetzNativeView"); if(own){ int4 q[12]={(int4)opx,(int4)spx,(int4)tx,(int4)wx,(int4)ty,(int4)wy,dw,dlx_w,X0,Y0,X1,Y1}; own(q); dlx_hd_draw(spx,opx,dw,dh,X0,Y0,X1,Y1); return; } }   /* port/: on phones the machine does this itself */
+  { static void (__cdecl *own)(int4*)=(void*)1; if(own==(void*)1)own=(void*)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"PetzNativeView"); if(own){ int4 q[12]={(int4)opx,(int4)spx,(int4)tx,(int4)wx,(int4)ty,(int4)wy,dw,dlx_w,X0,Y0,X1,Y1}; own(q); dlx_hd_draw(spx,opx,dw,dh,X0,Y0,X1,Y1); over(X0,Y0,X1,Y1); return; } }   /* port/: on phones the machine does this itself */
   { int4 s0=tx[X0]&~3,s1=tx[X1-1]+2; uint4 *prev=0; int4 pa=-1,pw=-1;
     for(y=Y0;y<Y1;y++){
       uint4 *o=opx+y*dw,*a=spx+ty[y]*dlx_w,*b=a+dlx_w,*src; int4 v=wy[y];
@@ -82,17 +96,16 @@ static void scale(int4 x0,int4 y0,int4 x1,int4 y1)  /* part of the frame -> the 
     } }
   dlx_hd_draw(spx,opx,dw,dh,X0,Y0,X1,Y1);
 }
-extern int4 dlx_showfps; extern void __cdecl dlx_fps_draw(uint4 *px,int4 x0,int4 y0,int4 x1,int4 y1);
 int4 __cdecl dlx_layer(void);
 static void compose(int4 x0,int4 y0,int4 x1,int4 y1)                /* frame, with the layer over it */
-{ int4 x,y,nm=dlx_names_any(),ds=dlx_desk; extern int4 __cdecl dlx_areas_on(void); extern void __cdecl dlx_areas_draw(uint4*,int4,int4,int4,int4); if(!dlx_pond_open&&!dlx_has_mount()&&!lon&&!nm&&!ds&&!dlx_showfps&&!dlx_areas_on()){spx=fpx;return;} if(!cdc)dlx_layer(); if(spx!=cpx){spx=cpx;x0=y0=0;x1=dlx_w;y1=dlx_h;} x0-=2;y0-=2;x1+=2;y1+=2; if(x0<0)x0=0;if(y0<0)y0=0;if(x1>dlx_w)x1=dlx_w;if(y1>dlx_h)y1=dlx_h;
+{ int4 x,y,nm=dlx_names_any(),ds=dlx_desk; extern int4 __cdecl dlx_areas_on(void); extern void __cdecl dlx_areas_draw(uint4*,int4,int4,int4,int4); if(!dlx_pond_open&&!dlx_has_mount()&&(!lon||dlx_phone)&&!nm&&!ds&&(!dlx_showfps||dlx_phone)&&!dlx_areas_on()){spx=fpx;return;} if(!cdc)dlx_layer(); if(spx!=cpx){spx=cpx;x0=y0=0;x1=dlx_w;y1=dlx_h;} x0-=2;y0-=2;x1+=2;y1+=2; if(x0<0)x0=0;if(y0<0)y0=0;if(x1>dlx_w)x1=dlx_w;if(y1>dlx_h)y1=dlx_h;
   for(y=y0;y<y1;y++){ uint4 *f=fpx+y*dlx_w,*c=cpx+y*dlx_w; if(ds)for(x=x0;x<x1;x++){uint4 v=f[x]&0xffffff;c[x]=v==KEY?0:v|0xff000000;}else if(x1>x0)__builtin_memcpy(c+x0,f+x0,(x1-x0)*4); }
   if(dlx_pond_open)dlx_pond_draw(cpx,x0,y0,x1,y1);
   if(dlx_has_mount())dlx_draw_mounts(cpx,x0,y0,x1,y1);
   if(dlx_areas_on())dlx_areas_draw(cpx,x0,y0,x1,y1);
   if(nm)dlx_names_draw(cpx,x0,y0,x1,y1);
-  if(lon&&!(gpuok&&!ds))for(y=y0;y<y1;y++){ uint4 *l=lpx+y*dlx_w,*c=cpx+y*dlx_w; for(x=x0;x<x1;x++)if((l[x]&0xffffff)!=KEY)c[x]=l[x]|0xff000000; }
-  if(dlx_showfps)dlx_fps_draw(cpx,x0,y0,x1,y1); }
+  if(lon&&!(gpuok&&!ds)&&!(dlx_phone&&!ds))for(y=y0;y<y1;y++){ uint4 *l=lpx+y*dlx_w,*c=cpx+y*dlx_w; for(x=x0;x<x1;x++)if((l[x]&0xffffff)!=KEY)c[x]=l[x]|0xff000000; }
+  if(dlx_showfps&&!(dlx_phone&&!ds))dlx_fps_draw(cpx,x0,y0,x1,y1); }
 static F2 p_ulwi; static F9 p_ulw;
 static void toscreen(int4 X0,int4 Y0,int4 X1,int4 Y1)                /* the desktop's window: every dot brings its own transparency, where nothing is drawn the mouse goes through */
 { int4 w=mainw(),sz[2]={dw,dh},z[2]={0,0},bl=0x01ff0000,d[4]={X0,Y0,X1,Y1},q[10]={40,0,0,(int4)sz,out,(int4)z,0,(int4)&bl,2,(int4)d};
@@ -109,7 +122,7 @@ int4 dlx_gpu_want=-1; static int4 shown,stale;                   /* wanted; used
 static void gpuread(void){ int4 t=0; if(dlx_gpu_want!=-1)return; dlx_gpu_want=1; CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Graphics Card 2",&dlx_gpu_want,4,3,false);
   CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Graphics Try 2",&t,4,3,false); if(t>=2&&dlx_gpu_want){ dlx_gpu_want=0; t=0; CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Graphics Card 2",&dlx_gpu_want,4,3); CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Graphics Try 2",&t,4,3); } }
 static void tried(int4 n){ int4 t=0; if(n)CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Graphics Try 2",&t,4,3,false); t=n?t+1:0; CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Graphics Try 2",&t,4,3); }  /* ended twice before 60 pictures were shown: the old way from then on */
-static int4 res=-1; int4 __cdecl dlx_res_get(void){ if(res==-1){ res=0; CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Resolution",&res,4,3,false); if(res<0||res>3)res=0; CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Interface Size",&dlx_ui_size,4,3,false); if(dlx_ui_size<50||dlx_ui_size>200)dlx_ui_size=100; } return res; }
+static int4 res=-1; int4 __cdecl dlx_res_get(void){ if(res==-1){ res=0; CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Resolution",&res,4,3,false); if(res<0||res>3)res=0; if(dlx_phone)dlx_ui_size=150; CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Interface Size",&dlx_ui_size,4,3,false); if(dlx_ui_size<50||dlx_ui_size>200)dlx_ui_size=100; if(dlx_phone){ CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Case Size",&dlx_case_pct,4,3,false); if(dlx_case_pct<100||dlx_case_pct>200)dlx_case_pct=150; } } return res; }
 void __cdecl dlx_res_set(int4 r,int4 u){ extern void dlx_wake(void); if(r!=dlx_res_get()){res=r;CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Resolution",&res,4,3);} if(u!=dlx_ui_size){dlx_ui_size=u;CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Interface Size",&dlx_ui_size,4,3);} dlx_wake(); }
 static int4 layall; static void layer_up(int4,int4,int4,int4);
 static int4 gpu(void)
@@ -140,12 +153,12 @@ int4 __cdecl dlx_scene_can(void){ static int4 was; int4 k=dlx_scene_wanted()&&!d
 void dlx_scene_scale(float *x,float *y){ extern int dlx_gpu_less; float f=dlx_gpu_less?dlx_gpu_less*.001f:1; *x=(float)vw/dlx_w*f; *y=(float)vh/dlx_h*f; }
 /* the layer with the lists and windows: its own size (Interface Size), and it stays where it is when the picture is near */
 extern int dlx_gs_layer(const uint4*,int,int,int,int,int,int,int); extern void dlx_gs_layer_at(int,float,float,float); extern int4 __cdecl dlx_ui_rect(int4 *r,int4 *a);
-static int4 layon; static float Lx,Ly,Lu=1; static int4 Lh;
+static int4 layon; static float Lu=1; static int4 Lh;
 static void lay_at(void)
 {
-  int4 r[4],a[2],h; float u=dlx_ui_size*.01f,m; Lu=1;Lx=Ly=0;Lh=0; if(!lon)return; h=dlx_ui_rect(r,a); Lh=1; if(!h)return; if(h==3&&Zn>1.001f)Lh=2;       /* the name of a thing on the shelf goes with the shelf */
+  int4 r[4],a[2],h; float u=dlx_ui_size*.01f,m,ax=0,ay=0; Lu=1;Lx=Ly=0;Lh=0; if(!lon)return; if(dlx_phone)dlx_res_get(); u=dlx_ui_size*.01f; h=dlx_ui_rect(r,a); Lh=1; if(!h){ if(dlx_phone){ Lu=u; Lx=dlx_w*.5f*(1-u); } return; } if(dlx_phone){ float X,Y,z; int4 q[4]; if(dlx_case_at(&X,&Y,&z,q)&&a[0]>=q[0]&&a[0]<=q[2]&&a[1]>=q[1]&&a[1]<=q[3]){ ax=X+a[0]*z-a[0]; ay=Y+a[1]*z-a[1]; } } if(h==3&&Zn>1.001f)Lh=2;       /* the name of a thing on the shelf goes with the shelf */
   if(r[2]-r[0]<8)return; m=(float)(dlx_h-8)/(r[3]-r[1]); if(u>m)u=m>1?m:1; m=(float)(dlx_w-8)/(r[2]-r[0]); if(u>m)u=m>1?m:1;
-  Lu=u; Lx=a[0]*(1-u);Ly=a[1]*(1-u); if(u<1)return; if(Lx+r[2]*u>dlx_w-4)Lx=dlx_w-4-r[2]*u; if(Lx+r[0]*u<4)Lx=4-r[0]*u; if(Ly+r[3]*u>dlx_h-4)Ly=dlx_h-4-r[3]*u; if(Ly+r[1]*u<4)Ly=4-r[1]*u;
+  Lu=u; Lx=a[0]*(1-u)+ax;Ly=a[1]*(1-u)+ay; if(u<1&&!dlx_phone)return; if(Lx+r[2]*u>dlx_w-4)Lx=dlx_w-4-r[2]*u; if(Lx+r[0]*u<4)Lx=4-r[0]*u; if(Ly+r[3]*u>dlx_h-4)Ly=dlx_h-4-r[3]*u; if(Ly+r[1]*u<4)Ly=4-r[1]*u;
 }
 static void layer_up(int4 x0,int4 y0,int4 x1,int4 y1)
 {
@@ -156,7 +169,7 @@ static void layer_up(int4 x0,int4 y0,int4 x1,int4 y1)
   dlx_gs_layer(b,x1-x0,dlx_w,dlx_h,x0,y0,x1,y1);
 }
 /* a place in the window -> a place in the layer */
-static void tolayer(int4 *q,int4 *p){ extern int4 dlx_scene; float x=(q[0]-ox)*(float)dlx_w/dw,y=(q[1]-oy)*(float)dlx_h/dh; if(!dlx_scene&&!gpuok||dlx_desk)return; lay_at(); p[0]=(int4)((x-Lx)/Lu);p[1]=(int4)((y-Ly)/Lu); }
+static void tolayer(int4 *q,int4 *p){ extern int4 dlx_scene; float x=(q[0]-ox)*(float)dlx_w/dw,y=(q[1]-oy)*(float)dlx_h/dh; if(!dlx_scene&&!gpuok&&!dlx_phone||dlx_desk)return; lay_at(); p[0]=(int4)((x-Lx)/Lu);p[1]=(int4)((y-Ly)/Lu); }
 /* ---- coming nearer: Ctrl + wheel; the mouse at the edge moves the view; lists and windows show the whole picture ---- */
 extern void dlx_wake(void); static uint4 zt;
 int4 __cdecl dlx_zoom_step(void)                                      /* 1 = has to be drawn */
@@ -253,9 +266,17 @@ int4 __cdecl dlx_layer(void)
 { int4 i,b,t; if(!ldc){ frame(); ldc=dib(dlx_w,dlx_h,&lpx,&lbmp); cdc=t=dib(dlx_w,dlx_h,&cpx,&cbmp); for(i=0;i<dlx_w*dlx_h;i++)lpx[i]=KEY; } return ldc; }
 void __cdecl dlx_layer_clear(int4 *q){ int4 x,y,r[4]={q[0],q[1],q[2],q[3]}; dlx_layer(); if(p_flush)p_flush(); if(r[0]<0)r[0]=0;if(r[1]<0)r[1]=0;if(r[2]>dlx_w)r[2]=dlx_w;if(r[3]>dlx_h)r[3]=dlx_h; for(y=r[1];y<r[3];y++)for(x=r[0];x<r[2];x++)lpx[y*dlx_w+x]=KEY; }
 void __cdecl dlx_layer_show(int4 on,int4 *r)
-{ int4 w=mainw(); extern int4 __cdecl dlx_dlg_over(void); if(dlx_dlg_over())on=1; if(p_flush)p_flush(); if(on&&!lon){ lon=1; compose(0,0,dlx_w,dlx_h); } lon=on; dlx_dirty(fdc,r[0],r[1],r[2],r[3]); if(ismain(w))flush(w); }
+{ int4 w=mainw(); extern int4 __cdecl dlx_dlg_over(void); if(dlx_dlg_over())on=1; if(p_flush)p_flush(); if(on&&!lon){ lon=1; compose(0,0,dlx_w,dlx_h); } lon=on;
+  if(dlx_phone&&!dlx_desk){ static float px,py,pu; static int4 pon; lay_at(); if(pon!=on||px!=Lx||py!=Ly||pu!=Lu){ pon=on;px=Lx;py=Ly;pu=Lu; dlx_dirty(fdc,0,0,dlx_w,dlx_h); } else dlx_dirty(fdc,(int4)(Lx+r[0]*Lu)-2,(int4)(Ly+r[1]*Lu)-2,(int4)(Lx+r[2]*Lu)+3,(int4)(Ly+r[3]*Lu)+3); }
+  else dlx_dirty(fdc,r[0],r[1],r[2],r[3]); if(ismain(w))flush(w); }
+/* a place in the game's picture that lies on the bigger case -> the place in the case as the game knows it.  While the case is pulled around it stays so */
+static int4 incase(int4 *p)
+{
+  static int4 on,at; float a,b,z; int4 r[4],x,y,down,h=*(int4*)A(0x66a094); if(!dlx_phone||dlx_desk||!dlx_case_at(&a,&b,&z,r)){on=0;return 0;}
+  x=(int4)((p[0]-a)/z);y=(int4)((p[1]-b)/z); down=(((F1)IAT(0x5a7584))(1)&0x8000)!=0; { extern int4 __cdecl dlx_iscase(int4*); if(!(down&&at&&on&&(!h||dlx_iscase((int4*)h))))on=x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3]; } at=down; if(on){p[0]=x;p[1]=y;} return on;
+}
 /* a place of the screen -> of the layer (deluxe_dlg.c) */
-static int4 back(int4 v,int4 o,int4 d,int4 s); static void eye(void);
+static int4 back(int4 v,int4 o,int4 d,int4 s); static void eye(void); static int4 incase(int4*);
 int4 __cdecl dlx_screen2layer(int4 *p){ int4 w=mainw(),u[2],q[2]; if(!ismain(w)||!out)return 0; o_s2c(w,(int4)p); u[0]=p[0];u[1]=p[1]; eye(); q[0]=back(p[0],vx,vw,dlx_w);q[1]=back(p[1],vy,vh,dlx_h); tolayer(u,q); p[0]=q[0];p[1]=q[1]; return 1; }
 int4 __cdecl dlx_ready(void){ int4 w=mainw(); return running&&w&&ismain(w)&&out&&dlx_w>=640&&dlx_h>=480&&!(style(w)&0x20000000)&&(style(w)&0x10000000); }
 int4 __cdecl dlx_dib(int4 w,int4 h,uint4 **px){int4 b;return dib(w,h,px,&b);}
@@ -285,7 +306,7 @@ int4 __cdecl dlx_photodc(void){ if(dlx_scene)dlx_scene_leave(0); return dlx_on()
 /* what the game asks Windows about its window */
 static int4 __stdcall h_c2s(int4 w,int4 *p){ if(ismain(w)&&out){eye();p[0]=vx+p[0]*vw/dlx_w;p[1]=vy+p[1]*vh/dlx_h;} return o_c2s(w,(int4)p); }
 static int4 back(int4 v,int4 o,int4 d,int4 s){v=(v-o)*s;return v>=0?v/d:-((d-1-v)/d);}
-static int4 __stdcall h_s2c(int4 w,int4 *p){ int4 r=o_s2c(w,(int4)p); if(ismain(w)&&out){eye();p[0]=back(p[0],vx,vw,dlx_w);p[1]=back(p[1],vy,vh,dlx_h);} return r; }
+static int4 __stdcall h_s2c(int4 w,int4 *p){ int4 r=o_s2c(w,(int4)p); if(ismain(w)&&out){eye();p[0]=back(p[0],vx,vw,dlx_w);p[1]=back(p[1],vy,vh,dlx_h);incase(p);} return r; }
 static int4 __stdcall h_gcr(int4 w,int4 *r){ int4 k=o_gcr(w,(int4)r); if(k&&ismain(w)){r[0]=r[1]=0;r[2]=dlx_w;r[3]=dlx_h;} return k; }
 static int4 __stdcall h_inv(int4 w,int4 *r,int4 e)
 { int4 q[4]; if(r&&ismain(w)&&out){q[0]=ox+r[0]*dw/dlx_w-1;q[1]=oy+r[1]*dh/dlx_h-1;q[2]=ox+r[2]*dw/dlx_w+2;q[3]=oy+r[3]*dh/dlx_h+2;r=q;} return o_inv(w,(int4)r,e); }
@@ -296,7 +317,7 @@ int4 __cdecl dlx_desk_coord(int4 v,int4 vertical){
   return pixels>0 ? v*world/pixels : v*100/dlx_desk_pct;
 }
 void __cdecl dlx_cursor(int4 *p)                                     /* where the mouse would be if the picture had its own size */
-{ int4 w=mainw(),o[2]={0,0}; if(!ismain(w)||!out)return; h_c2s(w,o); p[0]=o[0]+back(p[0],o[0],vw,dlx_w); p[1]=o[1]+back(p[1],o[1],vh,dlx_h); }
+{ int4 w=mainw(),o[2]={0,0}; if(!ismain(w)||!out)return; h_c2s(w,o); { int4 q[2]={back(p[0],o[0],vw,dlx_w),back(p[1],o[1],vh,dlx_h)}; incase(q); p[0]=o[0]+q[0];p[1]=o[1]+q[1]; } }
 
 static void monitor(int4 w,int4 *r){int4 m[10]; r[0]=r[1]=0;r[2]=((F1)IAT(0x5a75ec))(0);r[3]=((F1)IAT(0x5a75ec))(1);
   if(p_mon&&p_moninfo){m[0]=40;if(p_moninfo(p_mon(w,2),(int4)m)){r[0]=m[1];r[1]=m[2];r[2]=m[3];r[3]=m[4];}} }
@@ -362,13 +383,14 @@ int4 __cdecl dlx_message(int4 *app,int4 w,uint4 msg,uint4 wp,int4 *l,int4 *res)
   if(dlx_desk&&(msg==0x24||msg==0x214||msg==0x21||msg==0x104||msg==0xf)){ if(msg==0x21){*res=3;return 1;} if(msg==0xf){int4 ps[16];((F2)IAT(0x5a752c))(w,(int4)ps);((F2)IAT(0x5a7530))(w,(int4)ps);return 1;} return msg!=0x104; }   /* never takes the keyboard away from what you work with */
   if(dlx_desk_message(w,msg,wp,*l))return 1;
   { extern int4 __cdecl dlx_dlg_open(void),dlx_dlg_modal(void),dlx_dlg_message(uint4,uint4,int4,int4),dlx_dlg_cursor(void); extern void __cdecl dlx_dlg_tick(void);      /* the game's dialogs (deluxe_dlg.c) */
+    if(dlx_port&&msg==0x111&&((wp&0xffff)==0x2b0b||(wp&0xffff)==20001))return 1;
     if(msg==0xBF50){ extern void __cdecl dlx_autosave(void); if(running)dlx_autosave(); return 1; }  /* port/: the phone puts the game aside */ if(msg==0xBF41){ dlx_dlg_tick(); return 1; } if(msg==0x113&&wp==0x3eb)dlx_dlg_tick();
     if(dlx_dlg_modal()&&(msg==0x10||msg==0x112&&(wp&0xfff0)==0xf060))return 1; if(msg==0x20&&dlx_dlg_cursor()){ *res=1; return 1; }
     if(dlx_dlg_open()&&out&&((msg>=0x200&&msg<=0x20a)||msg==0x100||msg==0x102)){ int4 p[2]={(int2)*l,(int2)(*l>>16)},u[2],q[2]; if(msg==0x20a)o_s2c(w,(int4)p); u[0]=p[0];u[1]=p[1]; eye(); q[0]=back(p[0],vx,vw,dlx_w);q[1]=back(p[1],vy,vh,dlx_h); tolayer(u,q); if(msg==0x20a)wp=(int4)wp>>16<<16;
       if(msg==0x200)dlx_dlg_cursor(); if(dlx_dlg_message(msg,wp,q[0],q[1]))return 1; } }
   if((msg>=0x200&&msg<=0x20a)||msg==0x100||msg==0x102){                          /* open lists get the mouse and the keys first */
     int4 p[2]={(int2)*l,(int2)(*l>>16)},u[2]={0,0},q[2]={0,0};
-    if(msg!=0x100&&msg!=0x102&&out){ if(msg==0x20a)o_s2c(w,(int4)p);u[0]=p[0];u[1]=p[1]; if(msg==0x20a&&(wp&8)&&zoomwheel((int4)wp>>16,p))return 1; eye();p[0]=back(p[0],vx,vw,dlx_w);p[1]=back(p[1],vy,vh,dlx_h);}
+    if(msg!=0x100&&msg!=0x102&&out){ if(msg==0x20a)o_s2c(w,(int4)p);u[0]=p[0];u[1]=p[1]; if(msg==0x20a&&(wp&8)&&zoomwheel((int4)wp>>16,p))return 1; eye();p[0]=back(p[0],vx,vw,dlx_w);p[1]=back(p[1],vy,vh,dlx_h); if(!dlx_ui_open())incase(p); }
     { extern int4 dlx_inhand;                                         /* 1 the click that took it is still down, 2 carried without a button, 3 the click that drops it */
       if(dlx_inhand){ if(dlx_inhand>1&&!*(int4*)A(0x66a094))dlx_inhand=0;
         else if(msg==0x202){ if(dlx_inhand==1){dlx_inhand=2;return 1;} if(dlx_inhand==3)dlx_inhand=0; else if(dlx_inhand==2)return 1; }
@@ -404,7 +426,7 @@ int4 __cdecl dlx_message(int4 *app,int4 w,uint4 msg,uint4 wp,int4 *l,int4 *res)
   case 0xBF01:{ int4 a[4],b[4],y; if(style(w)&0x21000000)return 1;   /* nearly the right shape: cut it to the picture */
     ((F2)IAT(0x5a75bc))(w,(int4)a);o_gcr(w,(int4)b);y=(b[2]*dlx_h+dlx_w/2)/dlx_w;
     if(y!=b[3])((F7)IAT(0x5a75dc))(w,0,0,0,a[2]-a[0],a[3]-a[1]-b[3]+y,0x16); return 1; }
-  case 0x113: if(wp==0x3eb){ backagain(w); if(!running){running=1;dlx_note("running",0);dlx_started();oldsize(w);} if(redo){redo=0;o_inv(w,0,0);if(!(style(w)&0x20000000)){int4 r[4];o_gcr(w,(int4)r);dlx_note("measure",r[2]);((F4)IAT(0x5a7568))(w,5,(style(w)&0x1000000)?2:0,r[3]<<16|r[2]);}}dlx_desk_tick();{extern void __cdecl dlx_fence_tick(void);dlx_fence_tick();extern void __cdecl dlx_room_tick(void);dlx_room_tick();} /* DELUXE */ {extern void __cdecl dlx_saves_tick(void);dlx_saves_tick();}zoomshown();dlx_petz_tick();dlx_pond_tick();dlx_ui_tick();dlx_inv_tick();dlx_gif_tick();dlx_ball_tick();} return 0;
+  case 0x113: if(wp==0x3eb){ backagain(w); if(!running){running=1;dlx_note("running",0);dlx_started();oldsize(w);} if(redo){redo=0;o_inv(w,0,0);if(!(style(w)&0x20000000)){int4 r[4];o_gcr(w,(int4)r);dlx_note("measure",r[2]);((F4)IAT(0x5a7568))(w,5,(style(w)&0x1000000)?2:0,r[3]<<16|r[2]);}}dlx_desk_tick();{extern void __cdecl dlx_fence_tick(void);dlx_fence_tick();extern void __cdecl dlx_room_tick(void);dlx_room_tick();} /* DELUXE */ {extern void __cdecl dlx_saves_tick(void);dlx_saves_tick();}zoomshown();dlx_petz_tick();dlx_pond_tick();dlx_ui_tick();{extern void __cdecl dlx_photo_tick(void);dlx_photo_tick();}dlx_inv_tick();dlx_gif_tick();dlx_ball_tick();} return 0;
   case 0x232: case 0x10: keepsize(w); return 0;
   case 0x18: ((F4)IAT(0x5a755c))(w,0xBF02,0,0); return 0;
   case 0xBF02: settle(w); return 1;
@@ -424,6 +446,7 @@ extern void __cdecl dlx_fps_init(void); extern void __cdecl dlx_skin_init(void);
 void __cdecl dlx_init(void)                                          /* before anything of the game runs */
 {
   int4 u=((F1)IAT(0x5a70d8))((int4)"user32.dll"); F2 gp=(F2)IAT(0x5a7114); int4 f;
+  dlx_port=gp(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"PetzNative")!=0; dlx_phone=dlx_port&&(dlx_ask(1)&1);
   if((f=gp(u,(int4)"SetProcessDPIAware")))((int4(__stdcall*)(void))f)();       /* no blurry stretching by Windows */
   p_mon=(F2)gp(u,(int4)"MonitorFromWindow"); p_moninfo=(F2)gp(u,(int4)"GetMonitorInfoA");
   p_ulwi=(F2)gp(u,(int4)"UpdateLayeredWindowIndirect"); p_ulw=(F9)gp(u,(int4)"UpdateLayeredWindow"); p_flush=(int4(__stdcall*)(void))gp(((F1)IAT(0x5a70d8))((int4)"gdi32.dll"),(int4)"GdiFlush");

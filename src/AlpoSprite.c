@@ -3851,6 +3851,14 @@ void __thiscall AlpoSprite__DoDefaultPhysics(int4 *this, bool a1);
 #define xStack_14 (*(xunknown4 *)(_stk+496))
 #define xStack_10 (*(xunknown4 *)(_stk+500))
 #define iStack_c (*(int4 *)(_stk+504))
+/* DELUXE: a thing that lies still was worked out twenty times a second, with every other thing in the room: a beach full of
+   shells cost half of all the time on a phone.  Four times a second is enough until something moves it. */
+static int dlx_at_rest(int4 *t){
+  static struct { int4 *t,x,y; uint4 n; } was[1024]; int k=((uint4)t>>5)*0x9e3779b1u>>22,same=was[k].t==t&&was[k].x==t[0x50]&&was[k].y==t[0x51];
+  if(t[0xf04]!=1||t[0xef4]||t[0xef5]||t[0xd9f]||(char)t[0xf05]||*((char*)t+0x3b9d)||t==*(int4**)A(0x66a094))return 0;
+  if(!same){ was[k].t=t;was[k].x=t[0x50];was[k].y=t[0x51];was[k].n=0; return 0; }
+  return ++was[k].n>8&&(was[k].n+k)%5;
+}
 void __thiscall AlpoSprite__DoDefaultPhysics(int4 *this, bool a1)
 
 {
@@ -3963,6 +3971,7 @@ void __thiscall AlpoSprite__DoDefaultPhysics(int4 *this, bool a1)
 
 
   
+  if (!a1 && dlx_at_rest(this)) return;
   iStack_c = 0xffffffff;
   xStack_10 = 0;
   xStack_14 = *unaff_FS_OFFSET;
@@ -4171,8 +4180,11 @@ code_r0x004aa17d:
       (*(uint4*)((char*)&fStack_1c8+0)) = 0;
       fStack_1c8 = F8(B8(fVar21) & 0xffffffff00000000);
       if (0 < iStack_180) {
+        int4 mine[4]; { int4 *r_ = (int4 *)((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*this + 0x28))))((int4)(this)); mine[0]=r_[0];mine[1]=r_[1];mine[2]=r_[2];mine[3]=r_[3]; }
         do {
           piVar9 = *(int4 **)((int4)pvStack_184 + (*(uint4*)((char*)&fStack_1c8+0)) * 4);
+          /* DELUXE: only what touches it can matter below; asking that first saves four other questions for each of some 350 things */
+          { int4 *r_ = (int4 *)((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*piVar9 + 0x30))))((int4)(piVar9)); if (!(mine[0] < r_[2] && mine[1] < r_[3] && r_[0] < mine[2] && r_[1] < mine[3])) goto code_r0x004aa2d4; }
           if ((((piVar9 != this) && (piVar15 = (int4 *)Get_g_CursorSprite(), piVar9 != piVar15)) &&
               (bVar7 = ((((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(*this + 0x1b4))))((int4)(this),(int4)(piVar9),(int4)(((int4)(false)&0xff)!=0))&0xff)!=0), bVar7)) &&
              (fVar21 = ((float8(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*piVar9 + 0x27c))))((int4)(piVar9)), fVar21 < fRam005a9540)) {

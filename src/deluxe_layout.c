@@ -28,7 +28,7 @@ typedef struct { char name[32]; int2 when[8]; int4 kind,n; Rec *r; } Lay;
 static Lay lay[MAXL+1]; static int4 nlay; static char room[64];
 static int4 same(const char *a,const char *b){ for(;*a||*b;a++,b++){ char x=*a,y=*b; if(x>='A'&&x<='Z')x+=32; if(y>='A'&&y<='Z')y+=32; if(x!=y)return 0; } return 1; }
 static int4 *cast(int4 *p,int4 t){ return p?(int4*)RTDynamicCast(p,0,A(0x63bf48),A(t),0):0; }
-static int4 *thecase(void){int4 l[4],*p=(int4*)Get_g_Case(l),*c=(int4*)p[3]; if((int4*)l[1]!=l){((int4*)l[1])[2]=l[2];*(int4*)(l[2]+4)=l[1];} return c;}
+static int4 *thecase(void){ return *(int4**)A(0x66ab54); }
 static int4 *area(void){ return *(int4**)A(0x66a820); }
 static char *aname(void){ int4 *a=area(); return a?(char*)a+9:0; }
 char *__cdecl dlx_lay_room(void){ static char t[64]; char *s=aname(); int4 i; if(!s)return "";

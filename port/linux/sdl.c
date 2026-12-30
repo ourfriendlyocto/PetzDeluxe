@@ -9,6 +9,8 @@
 static SDL_Window *win; static SDL_Renderer *ren; static SDL_Texture *tex; static int tw,th; static SDL_AudioDeviceID snd; static HEvent q[256]; static int qa,qn;
 void plat_log(const char *f,...){ va_list a; va_start(a,f); vfprintf(stderr,f,a); fputc('\n',stderr); va_end(a); }
 void plat_size(int *wh){ SDL_GetRendererOutputSize(ren,wh,wh+1); }
+int plat_ask(int w){ return 0; }
+void plat_saved(const char *f){ plat_log("for the player: %s",f); } void plat_pick(const char *k){ plat_log("choose: %s",k); } int plat_picked(char *o,int n){ return 1; }
 void plat_present(uint32_t *px,int w,int h){ if(w!=tw||h!=th){ if(tex)SDL_DestroyTexture(tex); tex=SDL_CreateTexture(ren,SDL_PIXELFORMAT_RGB888,SDL_TEXTUREACCESS_STREAMING,w,h); tw=w;th=h; } SDL_UpdateTexture(tex,0,px,w*4); SDL_RenderClear(ren); SDL_RenderCopy(ren,tex,0,0); SDL_RenderPresent(ren); }
 int plat_audio(int16_t *s,int n){ if(!snd)return 0; if(s)SDL_QueueAudio(snd,s,n*4); { int r=2205-(int)SDL_GetQueuedAudioSize(snd)/4; return r<0?0:r; } }
 static void add(int t,int a,int b,int c){ if(qn<256){ HEvent *e=&q[(qa+qn++)&255]; e->type=t;e->a=a;e->b=b;e->c=c; } }

@@ -5,7 +5,7 @@
 #define IAT(a) (*(int4*)A(a))
 typedef int4 (__stdcall *F1)(int4); typedef int4 (__stdcall *F2)(int4,int4); typedef int4 (__stdcall *F3)(int4,int4,int4); typedef int4 (__stdcall *F4)(int4,int4,int4,int4); typedef int4 (__stdcall *F5)(int4,int4,int4,int4,int4);
 #define VT(o,off) (*(int4*)(*(int4*)(o)+(off)))
-char dlx_say[256]; int4 dlx_answer; extern int4 __cdecl Get_ShlGlobals(void); extern int4 dlx_guest_now,dlx_pond_sky; extern int4 dlx_debug_take(char*,int4); extern int4 dlx_go_fishing(int4); extern void __cdecl dlx_pet_toggle(int4); extern int4 *dlx_pet_info(int4);
+char dlx_say[256]; static char aim[32]; int4 dlx_aim[4]; int4 dlx_answer; extern int4 __cdecl Get_ShlGlobals(void); extern int4 dlx_guest_now,dlx_pond_sky; extern int4 dlx_debug_take(char*,int4); extern int4 dlx_go_fishing(int4); extern void __cdecl dlx_pet_toggle(int4); extern int4 *dlx_pet_info(int4);
 static int is(char *p,const char *w){ int n=0; while(w[n]&&p[n]==w[n])n++; return !w[n]&&(p[n]==' '||!p[n])?n+1:0; }
 static int num(char **p){ int v=0,m=0; while(**p==' ')++*p; if(**p=='-'){m=1;++*p;} while(**p>='0'&&**p<='9')v=v*10+*(*p)++-'0'; return m?-v:v; }
 static int part(char *t,char *w){ for(;*t;t++){ int i=0; while(w[i]&&(t[i]|32)==(w[i]|32))i++; if(!w[i])return 1; } return 0; }
@@ -22,6 +22,8 @@ void dlx_debug_tick(void){
   else if((k=is(p,"dress"))){ extern int4 dlx_debug_dress(int4); p+=k; dlx_answer=dlx_debug_dress(num(&p)); }
   else if((k=is(p,"adopt"))){ extern int4 dlx_debug_adopt(int4,int4,char*); int4 i; p+=k; i=num(&p); k=num(&p); while(*p==' ')p++; dlx_answer=dlx_debug_adopt(i,k,p); }
   else if((k=is(p,"award"))){ extern void __cdecl dlx_award(int4,int4); int4 i; p+=k; i=num(&p); dlx_award(i,num(&p)); }
+  else if((k=is(p,"file"))){ static int4 q[22]; static char f[260]; int4 i; for(i=0;i<22;i++)q[i]=0; f[0]=0; q[0]=76;q[1]=*(int4*)(g+0x540);q[3]=(int4)(p[k]=='s'?"Pet\0*.pet\0\0":"Pictures\0*.bmp\0\0");q[7]=(int4)f;q[8]=260; i=p[k]; p[0]=0; ((F1)IAT(i==115?0x5a763c:0x5a7638))((int4)q); }
+  else if((k=is(p,"aim"))){ int4 i=0; p+=k; while(*p&&i<30)aim[i++]=*p++; aim[i]=0; }
   else if((k=is(p,"win"))){ extern void __cdecl dlx_award_win(int4); p+=k; dlx_award_win(num(&p)); }
   else if((k=is(p,"mate"))){                                          /* the two petz that are out have babies */
     extern int4 *dlx_out_pet(int4); extern int4 __cdecl PetSprite__Mate(int4*,int4*); int4 *a=0,*b=0,*q,i; for(i=0;i<*(int4*)A(0x66a860);i++)if((q=dlx_out_pet(i))){ if(!a){ if(*(int4*)((char*)q+0x3694+0x310)!=1||num(&(char*){p+k+1})==1)a=q; } else if(!b&&*(int4*)((char*)q+0x3694+0x310)==*(int4*)((char*)a+0x3694+0x310))b=q; }
@@ -38,4 +40,13 @@ void dlx_debug_tick(void){
   else if((k=is(p,"sky"))){ p+=k; dlx_pond_sky=num(&p); }
   else if((k=is(p,"fall"))){ int4 *a=*(int4**)A(0x66a820),*w=a?(int4*)a[0x26e]:0; p+=k; k=num(&p); dlx_answer=w?1|(w[0]!=0)<<1|(w[1]!=0)<<2:0; if(w&&k&&w[k-1]){ ((void(__thiscall*)(int4*))VT(w[k-1],0x2d8))((int4*)w[k-1]); ((char*)w)[k==1?0xd:0xc]=1; } }
   dlx_say[0]=0;
+}
+static int whole(char *a,char *b){ while(*a&&(*a|32)==(*b|32)){a++;b++;} return !*a&&!*b; }
+/* for tests: where is the thing whose file has this name?  dlx_aim = there, x, y (in the game's picture) */
+void dlx_debug_aim(void)
+{
+  extern int4 __cdecl RTDynamicCast(int4*,int4,int4,int4,int4); int4 i,g=Get_ShlGlobals(),n=*(int4*)A(0x66a860); dlx_aim[0]=0; if(!aim[0])return;
+  if(aim[0]=='?'){ extern int4 __cdecl dlx_ask_at(int4,const void*); aim[0]=0; for(i=0;i<n;i++){ int4 *s=(*(int4***)A(0x66a85c))[i]; char q[300]; ((int4(__cdecl*)(int4,...))IAT(0x5a7324))((int4)q,(int4)"C:\\Petz\\%d id %d %.60s (%x on %x) %d %d %d %d",i,s?*(int2*)((char*)s+0x3694):0,s?(int4)s+0x3696:(int4)"",s&&*(int2*)((char*)s+0x3694)>=3000?*(int4*)((char*)s+0x3d04):0,s?s[0xd9f]:0,s?s[0x50]:0,s?s[0x51]:0,s?s[0x52]:0,s?s[0x53]:0); dlx_ask_at(10,q); } return; }
+  for(i=0;i<n;i++){ int4 *s=(*(int4***)A(0x66a85c))[i],*t; if(!s||*(uint1*)((char*)s+0x136))continue; t=s;
+    if(t&&part((char*)t+0x3696,aim)&&!part((char*)t+0x3696,"Crunch")){ dlx_aim[1]=(s[0x50]+s[0x52])/2+*(int4*)(g+700); dlx_aim[2]=(s[0x51]+s[0x53])/2+*(int4*)(g+0x2c0); dlx_aim[3]++; dlx_aim[0]=1; return; } }
 }

@@ -17,6 +17,12 @@ static void show(void)                                                  /* with 
   for(y=0;y<lh&&y<b.height;y++){ uint32_t *d=(uint32_t*)b.bits+(size_t)y*b.stride,*s=last+(size_t)y*lw; int n=lw<b.width?lw:b.width; for(x=0;x<n;x++){ uint32_t v=s[x]; d[x]=0xff000000|(v&0xff00)|(v>>16&255)|(v&255)<<16; } } ANativeWindow_unlockAndPost(win); }
 void plat_present(uint32_t *px,int w,int h){ pthread_mutex_lock(&mw); if(w!=lw||h!=lh||!last){ free(last); last=malloc((size_t)w*h*4); lw=w;lh=h; } memcpy(last,px,(size_t)w*h*4); show(); pthread_mutex_unlock(&mw); }
 void plat_size(int *wh){ wh[0]=W;wh[1]=H; }
+/* what only Java can do: the place beside the buttons, files for the player, files of the phone */
+static JNIEnv *game; static jclass java; static int cornerxy; static char got[300]; static int state;
+int plat_ask(int what){ return what==0?cornerxy:what==1?1:0; }
+static void tell(const char *how,const char *text){ jmethodID m; jstring s; if(!game)return; m=(*game)->GetStaticMethodID(game,java,how,"(Ljava/lang/String;)V"); if(!m){ (*game)->ExceptionClear(game); return; } s=(*game)->NewStringUTF(game,text); if(s)(*game)->CallStaticVoidMethod(game,java,m,s); if((*game)->ExceptionCheck(game))(*game)->ExceptionClear(game); if(s)(*game)->DeleteLocalRef(game,s); }
+void plat_saved(const char *path){ tell("saved",path); } void plat_pick(const char *kinds){ pthread_mutex_lock(&me); state=0; pthread_mutex_unlock(&me); tell("pick",kinds); }
+int plat_picked(char *o,int room){ int r; pthread_mutex_lock(&me); r=state; if(r==2)snprintf(o,room,"%s",got); if(r)state=0; pthread_mutex_unlock(&me); return r; }
 /* a quick tap is over before the game has looked: a pressed button stays down for a moment */
 static HEvent q[256]; static int qa,qn; static long hold;
 static void add(int t,int a,int b,int c){ pthread_mutex_lock(&me); if(qn&&t==1&&q[(qa+qn-1)&255].type==1){ HEvent *e=&q[(qa+qn-1)&255]; e->a=a;e->b=b;e->c=c; } else if(qn<256){ HEvent *e=&q[(qa+qn++)&255]; e->type=t;e->a=a;e->b=b;e->c=c; } pthread_mutex_unlock(&me); }
@@ -30,7 +36,9 @@ int plat_audio(int16_t *s,int n)
 { int r; pthread_mutex_lock(&ma); r=want-(int)(ri-ro); if(r<0||paused)r=0; if(s)while(n--&&ri-ro<RING){ unsigned k=ri++%RING; ring[k*2]=*s++; ring[k*2+1]=*s++; } pthread_mutex_unlock(&ma); return r; }
 #define J(t,n) JNIEXPORT t JNICALL Java_org_petzdeluxe_port_Game_##n
 J(jint,run)(JNIEnv *v,jclass c,jstring g,jstring s,jstring u,jint w,jint h)
-{ const char *a=(*v)->GetStringUTFChars(v,g,0),*b=(*v)->GetStringUTFChars(v,s,0),*d=(*v)->GetStringUTFChars(v,u,0); char p[1200]; W=w;H=h; snprintf(p,sizeof p,"%s/port log.txt",d); lf=fopen(p,"w"); plat_log("window %d x %d",w,h); return host_run(a,b,d,"Petz 5.exe"); }
+{ const char *a=(*v)->GetStringUTFChars(v,g,0),*b=(*v)->GetStringUTFChars(v,s,0),*d=(*v)->GetStringUTFChars(v,u,0); char p[1200]; W=w;H=h; snprintf(p,sizeof p,"%s/port log.txt",d); lf=fopen(p,"w"); plat_log("window %d x %d",w,h); game=v; java=c; return host_run(a,b,d,"Petz 5.exe"); }
+J(void,corner)(JNIEnv *v,jclass c,jint x,jint y){ cornerxy=x<<16|(y&0xffff); }
+J(void,picked)(JNIEnv *v,jclass c,jstring n){ const char *t=(*v)->GetStringUTFChars(v,n,0); pthread_mutex_lock(&me); snprintf(got,sizeof got,"%s",t); state=got[0]?2:1; pthread_mutex_unlock(&me); (*v)->ReleaseStringUTFChars(v,n,t); }
 J(void,surface)(JNIEnv *v,jclass c,jobject s){ pthread_mutex_lock(&mw); if(win){ ANativeWindow_release(win); win=0; } if(s){ win=ANativeWindow_fromSurface(v,s); show(); } pthread_mutex_unlock(&mw); }
 J(void,event)(JNIEnv *v,jclass c,jint t,jint a,jint b,jint d){ if(t==8){ if(a==W&&b==H)return; W=a;H=b; } add(t,a,b,d); }
 J(void,pause)(JNIEnv *v,jclass c,jboolean on){ if(on==paused)return; if(on)add(10,0,0,0); pthread_mutex_lock(&me); paused=on; pthread_cond_broadcast(&awake); pthread_mutex_unlock(&me); if(!on)add(11,0,0,0); }

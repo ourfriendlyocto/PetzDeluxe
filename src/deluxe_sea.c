@@ -22,7 +22,11 @@ int4 dlx_sea_new;
 void __cdecl dlx_sea(uint1 *out,const uint1 *land,int4 t,int4 light,int4 from,int4 to)
 {
   static const short C[5][4]={{0,150,205,190},{46,74,184,196},{120,34,136,188},{200,20,98,164},{300,12,70,136}};     /* depth: red, green, blue */
-  int x,y,i; if(from<0)from=0; if(to>SW)to=SW; prepare();
+  int x,y,i; if(from<0)from=0; if(to>SW)to=SW; 
+#ifndef SEATEST
+  { extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 q[6]={(int4)out,(int4)land,t,light,from,to}; if(dlx_native(6,q,0,0,0))return; }
+#endif
+  prepare();
   static short edge[SW],wob[SW];
   for(x=0;x<SW;x++){ edge[x]=dlx_sea_edge(x)+(9*S[(t*2)&255]+4*S[(x/3+t*3)&255]+3*S[(x*2/3+255-(t&255))&255])/1024;
     wob[x]=(16*S[(x/5+t/3)&255]+9*S[(x/2+77-t/4)&255])/1024; }

@@ -35,6 +35,9 @@ public class Game extends Activity {
     static native void event(int type, int a, int b, int c);
     static native void pause(boolean on);
     static native void sound(short[] out, int frames);
+    static native void corner(int x, int y);
+    static native void picked(String name);
+    private static Game now;
 
     private static final int MOVE = 1, DOWN = 2, UP = 3, WHEEL = 4, KEYDOWN = 5, KEYUP = 6, LETTER = 7, SIZE = 8;
     private static boolean started;
@@ -111,6 +114,8 @@ public class Game extends Activity {
         handButton = button("\u270B", () -> { hand = !hand; look(); });
         l.addView(handButton);
         l.addView(button("\u2328", () -> keyboard(true)));
+        bar = l;
+        now = this;
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2);
         p.gravity = Gravity.TOP | Gravity.START;
         f.addView(l, p);
@@ -123,6 +128,83 @@ public class Game extends Activity {
             @Override public void surfaceDestroyed(SurfaceHolder s) { surface(null); }
         });
         view.requestFocus();
+    }
+
+    // ---- the corner: round screens cut things off there ----
+    private LinearLayout bar;
+    private int margin() {
+        float d = getResources().getDisplayMetrics().density;
+        int r = Math.round(d * 40);
+        if (android.os.Build.VERSION.SDK_INT >= 31 && view.getRootWindowInsets() != null) {
+            android.view.RoundedCorner c = view.getRootWindowInsets().getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT);
+            r = c == null ? 0 : c.getRadius();
+        }
+        return Math.round(r * .3f + d * 6);                                 // a square corner this far in still lies inside the round one
+    }
+    private void corners(int vw, int vh) {
+        int m = margin(), b = Math.round(getResources().getDisplayMetrics().density * 44);
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) bar.getLayoutParams();
+        if (p.leftMargin != m || p.topMargin != m) { p.leftMargin = p.topMargin = m; bar.post(() -> bar.setLayoutParams(p)); }
+        corner((m + b + b / 3) * w / Math.max(1, vw), (m + b / 8) * h / Math.max(1, vh));     // the frame rate stands next to the buttons
+    }
+
+    // ---- files for the player, files from the phone (called by the game's thread) ----
+    static void saved(String path) { Game g = now; if (g != null) new Thread(() -> g.give(new File(path)), "saved").start(); }
+    private void say(String t) { runOnUiThread(() -> android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show()); }
+    private void give(File f) {
+        try {
+            long size = -1;
+            for (int i = 0; i < 120; i++) {                                 // it may still be written
+                long n = f.isFile() ? f.length() : -1;
+                if (n > 0 && n == size) break;
+                size = n;
+                Thread.sleep(500);
+            }
+            if (!f.isFile()) return;
+            boolean photo = f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png");
+            if (android.os.Build.VERSION.SDK_INT < 29) { say(f.getName() + " is saved. \"Back up my petz\" on the first page takes it out of the app."); return; }
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, f.getName());
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, photo ? "image/png" : "application/octet-stream");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, photo ? "Pictures/Petz Deluxe" : "Download/Petz Deluxe");
+            android.net.Uri u = getContentResolver().insert(photo ? android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI : android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return;
+            try (java.io.InputStream i = new java.io.FileInputStream(f); java.io.OutputStream o = getContentResolver().openOutputStream(u)) { byte[] b = new byte[65536]; for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n); }
+            if (!photo) say("Saved to Download/Petz Deluxe");
+        } catch (Exception e) { say("This file could not be saved outside the game: " + e.getMessage()); }
+    }
+    private static final int PICK = 7;
+    static void pick(String kinds) {
+        Game g = now;
+        if (g == null) { picked(""); return; }
+        g.runOnUiThread(() -> {
+            String k = kinds.toLowerCase(java.util.Locale.ROOT);
+            boolean pictures = k.contains(".png") || k.contains(".bmp") || k.contains(".jpg");
+            try { g.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType(pictures ? "image/*" : "*/*"), PICK); }
+            catch (Exception e) { g.say("No app for choosing files was found."); picked(""); }
+        });
+    }
+    @Override protected void onActivityResult(int what, int how, android.content.Intent i) {
+        super.onActivityResult(what, how, i);
+        if (what != PICK) return;
+        android.net.Uri u = how == RESULT_OK && i != null ? i.getData() : null;
+        if (u == null) { picked(""); return; }
+        new Thread(() -> {
+            String name = "file";
+            try (android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0); } catch (Exception e) { /* it stays "file" */ }
+            String type = getContentResolver().getType(u);
+            boolean picture = type != null && type.startsWith("image/");
+            name = name.replaceAll("[^A-Za-z0-9._ ()-]", "_");
+            if (name.length() > 60) name = name.substring(name.length() - 60);
+            if (picture && !name.contains(".")) name += "." + type.substring(6).replace("jpeg", "jpg");
+            String to = (picture ? "Pictures/" : "Phone/Picked/") + name;
+            try {
+                File f = new File(Main.gameFolder(this), to);
+                f.getParentFile().mkdirs();
+                try (java.io.InputStream in = getContentResolver().openInputStream(u); java.io.OutputStream o = new java.io.FileOutputStream(f)) { byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); }
+                picked(to);
+            } catch (Exception e) { say("This file can't be read: " + e.getMessage()); picked(""); }
+        }, "picked").start();
     }
 
     private void look() {
@@ -139,6 +221,7 @@ public class Game extends Activity {
             w = Math.round((float) vw * h / vh) & ~3;
             if (started) event(SIZE, w, h, 0);
         }
+        corners(vw, vh);
         surface(s.getSurface());
         if (!started) {
             started = true;

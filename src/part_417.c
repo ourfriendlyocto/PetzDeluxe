@@ -531,7 +531,8 @@ void __cdecl sub_417920(int4 * a1, int4 * a2)
   else {
     xStack_110 = 0x200;
   }
-  iVar4 = WriteDIB((char *)a1,a2);
+  { extern int4 __cdecl dlx_png_dib(const char*,int4); iVar4 = dlx_png_dib((char *)a1,(int4)a2); }   /* DELUXE: pictures are .png files */
+  if (iVar4 == 0) iVar4 = WriteDIB((char *)a1,a2);
   pcVar3 = pcRam005a71d4;
   if (iVar4 == 0) {
     iVar4 = ((int4(__attribute__((stdcall))*)(void))(*(int4*)A(0x5a71d4)))();
@@ -665,7 +666,8 @@ int4 __cdecl sub_417b30(int4 a1, int4 a2)
   }
   *(xunknown2 *)pxVar9 = 0;
   *(xunknown1 *)((int4)pxVar9 + 2) = 0;
-  pxVar9 = (xunknown4 *)A(0x63ba5c);
+  static const char dlx_kind[28] __attribute__((aligned(4))) = "PNG Picture\0*.png;\0\0";   /* DELUXE */
+  pxVar9 = (xunknown4 *)dlx_kind;
   pxVar11 = axStack_300;
   for (iVar6 = 6; iVar6 != 0; iVar6 = iVar6 + -1) {
     *pxVar11 = *pxVar9;
@@ -687,7 +689,7 @@ int4 __cdecl sub_417b30(int4 a1, int4 a2)
   iVar10 = 0;
   iVar14 = 0;
   iVar6 = Get_ShlGlobals();
-  ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)&cStack_500),(int4)(A(0x63ba84)),(int4)(iVar6 + 0x38),(int4)(iVar14));
+  ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)&cStack_500),(int4)("%s\\PetzPix\\petz%d.png"),(int4)(iVar6 + 0x38),(int4)(iVar14));
   pcVar3 = pcRam005a7394;
   iVar6 = ((int4(__attribute__((cdecl))*)(int4,int4))(*(int4*)A(0x5a7394)))((int4)((int4)&cStack_500),(int4)(A(0x63b79c)));
   if (iVar6 != 0) {
@@ -700,12 +702,12 @@ int4 __cdecl sub_417b30(int4 a1, int4 a2)
       iVar14 = (int4)iVar10;
       iVar6 = iVar14;
       iVar4 = Get_ShlGlobals();
-      ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)&cStack_500),(int4)(A(0x63ba84)),(int4)(iVar4 + 0x38),(int4)(iVar6));
+      ((int4(__attribute__((cdecl))*)(int4,int4,int4,int4))(*(int4*)A(0x5a7324)))((int4)((int4)&cStack_500),(int4)("%s\\PetzPix\\petz%d.png"),(int4)(iVar4 + 0x38),(int4)(iVar6));
       iVar6 = ((int4(__attribute__((cdecl))*)(int4,int4))((int4)pcVar3))((int4)((int4)&cStack_500),(int4)(A(0x63b79c)));
     } while (iVar6 != 0);
   }
   Get_DlgGlobals();
-  ((int4(__attribute__((cdecl))*)(int4,int4,int4))(*(int4*)A(0x5a7384)))((int4)((int4)&xStack_558),(int4)(A(0x63b90d)),(int4)(3));
+  ((int4(__attribute__((cdecl))*)(int4,int4,int4))(*(int4*)A(0x5a7384)))((int4)((int4)&xStack_558),(int4)("png"),(int4)(3));
   pcVar3 = pcRam005a7358;
   iVar6 = ((int4(__attribute__((cdecl))*)(int4,int4))(*(int4*)A(0x5a7358)))((int4)((int4)&cStack_500),(int4)(0x5c));
   if (iVar6 == 0) {

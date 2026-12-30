@@ -572,40 +572,16 @@ void __thiscall Host__FixZOrder(int4 *this, uint4 a1_w)
     iStack_34 = 0;
     iVar5 = iStack_24;
     if (0 < iStack_24) {
-      int4 moved; do {   /* DELUXE: a round that moves nothing is the last one (2002: always as many rounds as there are toyz) */
-        moved = 0; iStack_38 = 1;
-        if (1 < iVar5) {
-          do {
-            piVar2 = *(int4 **)((int4)pvStack_28 + iStack_38 * 4 + -4);
-            piVar1 = *(int4 **)((int4)pvStack_28 + iStack_38 * 4);
-            if (((a1 == false) && ((char)piVar2[0xede] == '\0')) && ((char)piVar1[0xede] == '\0')) {
-              piVar3 = (int4 *)((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*piVar1 + 0x28))))((int4)(piVar1));
-              piVar4 = (int4 *)((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*piVar2 + 0x28))))((int4)(piVar2));
-              if (((piVar3[2] <= *piVar4) || (piVar3[3] <= piVar4[1])) ||
-                 ((piVar4[2] <= *piVar3 || (piVar4[3] <= piVar3[1])))) goto code_r0x004c1dd5;
-            }
-            else {
-code_r0x004c1dd5:
-              piStack_30 = (int4 *)piVar2[0xedb];
-              iVar5 = *piVar1;
-              iVar10 = piVar1[0xedb];
-              iVar5 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(iVar5 + 0x28))))((int4)(piVar1));
-              iVar6 = AlpoSprite__GetAddH(piVar1);
-              iVar5 = *(int4 *)(iVar5 + 0xc);
-              iVar7 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*piVar2 + 0x28))))((int4)(piVar2));
-              iVar8 = AlpoSprite__GetAddH(piVar2);
-              if (iVar5 + iVar6 + iVar10 < *(int4 *)(iVar7 + 0xc) + iVar8 + (int4)piStack_30) {
-                *(int4 **)((int4)pvStack_28 + iStack_38 * 4 + -4) = piVar1;
-                *(int4 **)((int4)pvStack_28 + iStack_38 * 4) = piVar2; moved = 1;
-              }
-            }
-            iStack_38 = iStack_38 + 1;
-          } while (iStack_38 < iStack_24);
-          iVar5 = iStack_24;
-          this = piStack_2c;
-        }
+      /* DELUXE: the rounds are those of 2002, but every thing is asked only once where it is (with leaves, rain or snow in the air this was most of the work).
+         A round that moves nothing is the last one. */
+      int4 moved,k,n=iVar5; struct ZK { int4 *s,r[4],key,odd; } *z=(struct ZK*)sub_463ff0(n*sizeof(struct ZK)),t;
+      for(k=0;k<n;k++){ int4 *q,*w; w=((int4 **)pvStack_28)[k]; q=(int4 *)((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*w + 0x28))))((int4)w); z[k].s=w; z[k].r[0]=q[0];z[k].r[1]=q[1];z[k].r[2]=q[2];z[k].r[3]=q[3]; z[k].key=q[3]+AlpoSprite__GetAddH(w)+w[0xedb]; z[k].odd=(char)w[0xede]!=0; }
+      do {
+        moved = 0;
+        for(k=1;k<n;k++){ struct ZK *a=z+k-1,*b=a+1; if(b->key>=a->key)continue; if(a1==false&&!a->odd&&!b->odd&&!(b->r[2]<=a->r[0]||b->r[3]<=a->r[1]||a->r[2]<=b->r[0]||a->r[3]<=b->r[1]))continue; t=*a;*a=*b;*b=t; moved=1; }
         iStack_34 = iStack_34 + 1;
-      } while (moved && iStack_34 < iVar5);
+      } while (moved && iStack_34 < n);
+      for(k=0;k<n;k++)((int4 **)pvStack_28)[k]=z[k].s; PetzDelete(z); (void)iStack_38;
     }
     iVar6 = 0;
     iVar10 = 0;

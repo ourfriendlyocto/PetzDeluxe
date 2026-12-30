@@ -101,6 +101,7 @@ void __thiscall PetzApp__HandleShlRequests(int4 *this)
         Sprite_Adpt__RunAdoptCertificate(piRam0066aacc);
         break;
       case 5:
+        { extern int4 __cdecl dlx_photo_open(void); if (dlx_photo_open()) break; }   /* DELUXE: our own photo window */
         { extern void __cdecl dlx_award_photo(void); dlx_award_photo(); }
         iVar4 = Get_DlgGlobals();
         if ((iVar4 != 0) && (iVar4 = Get_DlgGlobals(), *(char *)(iVar4 + 0x30) == '\0')) {

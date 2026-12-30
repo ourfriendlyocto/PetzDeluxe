@@ -1,5 +1,5 @@
 #include "petz.h"
-extern int4 dlx_w; extern void __cdecl dlx_dirty(int4 dc,int4 x0,int4 y0,int4 x1,int4 y1); extern void __cdecl dlx_mark(int4,int4,int4,int4);
+extern int4 dlx_w,dlx_h; extern void __cdecl dlx_dirty(int4 dc,int4 x0,int4 y0,int4 x1,int4 y1); extern void __cdecl dlx_mark(int4,int4,int4,int4);
 extern int4 dlx_desk; extern int4 __cdecl dlx_desk_hides(int4 *s);
 /* PETZ DELUXE - free frame rate.
    The game thinks in steps, 20 a second: animations, moods, speeds and timers are all counted in steps, so the steps stay as they are.
@@ -47,7 +47,7 @@ static int4 monitorhz(void){ int4 w=*(int4*)(Get_ShlGlobals()+0x540),dc=((F1)IAT
 #define SLOTS 40
 #define SKIP 230                                       /* farther than this in one step: it was put there, it did not walk */
 typedef struct { short x,y,z,r; } Ball;
-typedef struct { int4 *s,r[4],p[4],d[4],z[4],n,np,slot,pslot,paws[5],shift,fresh,sv[4]; char have,shown,dirty,ball,held,carried,live; } E;
+typedef struct { int4 *s,r[4],p[4],d[4],z[4],n,np,slot,pslot,paws[5],shift,fresh,sv[4]; char have,shown,dirty,ball,held,carried,live,kase,kd; } E;
 static E *now,*was; static int4 nn,nw; static Ball *pool; static char used[SLOTS*2];
 static int4 pend[96][4],npend; static int4 *stage; static int4 steptime,frames,mx,my,pmx,pmy,active;
 static int4 STEP=50000; int4 dlx_freeze;
@@ -59,7 +59,7 @@ static int4 drawer(int4 *s){ int4 f=VT(s,0x74); static int4 seen[8][2],n; int4 i
 static int4 isball(int4 *s){int4 f=drawer(s);return (f==(int4)PetSprite__Draw||f==(int4)ScriptSprite__Draw||f==(int4)MouseSprite__Draw)&&s[0xc20];}
 static void mouse(int4 *x,int4 *y)
 { int4 p[2],g=Get_ShlGlobals(),w=*(int4*)(g+0x540),o[2]={0,0}; ((F1)IAT(0x5a7550))((int4)p); dlx_cursor(p); ((F2)IAT(0x5a7554))(w,(int4)o); *x=p[0]-o[0]-*(int4*)(g+700); *y=p[1]-o[1]-*(int4*)(g+0x2c0); }
-static E *find(E *t,int4 n,int4 *s,int4 hint){int4 i;if(hint<n&&t[hint].s==s)return &t[hint];for(i=0;i<n;i++)if(t[i].s==s)return &t[i];return 0;}
+static E *find(E *t,int4 n,int4 *s,int4 hint){int4 i,k;if(hint<n&&t[hint].s==s)return &t[hint];for(k=1;k<5;k++){if(hint+k<n&&t[hint+k].s==s)return &t[hint+k];if(hint>=k&&hint-k<n&&t[hint-k].s==s)return &t[hint-k];}for(i=0;i<n;i++)if(t[i].s==s)return &t[i];return 0;}
 static void draw(int4 t); static int4 told;
 
 /* may the step leave the drawing to us? */
@@ -98,7 +98,7 @@ int4 dlx_native_effect(int4 *s){
 static void add(int4 *s,int4 carried)
 {
   E *e,*o; int4 i; if(nn>=MAXE)return; e=&now[nn]; o=find(was,nw,s,nn); nn++;
-  e->paws[0]=e->shift=e->fresh=0; e->live=0;
+  e->paws[0]=e->shift=e->fresh=0; e->live=0; e->kase=0; e->kd=s[0x4e]!=0||*(char*)(s+0x4f);
   static int4 sunk; { extern int4 __cdecl dlx_floor_off(int4*); if(!carried)sunk=dlx_desk?dlx_floor_off(s):0; }          /* on the desktop: down onto the taskbar */
   e->s=s; for(i=0;i<4;i++)e->r[i]=s[0x50+i]+(i&1?sunk:0); e->carried=carried; e->held=s==*(int4**)A(0x66a094); e->ball=0; e->slot=e->pslot=-1; e->n=e->np=0;
   e->dirty=s[0x4e]!=0||*(char*)(s+0x4f)||(stepno+nn)%16==0||s==*(int4**)A(0x66aacc)||*(int2*)((char*)s+0x3694)==1009||*(int2*)((char*)s+0x3694)==1001;     /* the doors tell nobody when they open; */ /* and now and then anyway: a change nobody told of */ e->have=0; e->shown=0;
@@ -142,6 +142,28 @@ static void ground(int4 *r){ int4 i; if(r[0]>=r[2]||r[1]>=r[3])return; if(ngr==6
 /* one step is done: this = the stage, list = every sprite back to front, region = what changed in the background picture */
 extern int4 __cdecl dlx_iscase(int4*);
 int4 __cdecl dlx_case_rect(int4 *r){ for(int4 i=0;i<nn;i++)if(dlx_iscase(now[i].s)&&!dlx_desk_hides(now[i].s)){ int4 g=Get_ShlGlobals(); for(int4 k=0;k<4;k++)r[k]=now[i].r[k]+*(int4*)(g+(k&1?0x2c0:700)); return 1; } return 0; }
+/* ---- phone: the case is bigger than in the game.  It and what lies in it are painted on a board of their own, which deluxe_view.c lays over
+   the finished picture; the mouse is translated there.  The door keeps its place: the case grows around it. ---- */
+int4 dlx_case_pct=150; extern int4 dlx_phone; static uint4 *kb; static int4 kr[4],kold[4],ksum,kon,kcase[4],kdoor[2]; static float kx,ky,kz;
+int4 __cdecl dlx_case_at(float *x,float *y,float *z,int4 *r){ int4 i; if(!kon||!active)return 0; *x=kx;*y=ky;*z=kz; for(i=0;i<4;i++)r[i]=kcase[i]; return 1; }
+const uint4 *__cdecl dlx_case_board(int4 *r){ int4 i; if(!kon||!active||!kb)return 0; for(i=0;i<4;i++)r[i]=kr[i]; return kb; }
+static int4 id_of(int4 *s){ return *(int2*)((char*)s+0x3694); }
+static void sort_case(void)                                            /* after a step: what belongs to the case? */
+{
+  extern int4 __cdecl dlx_door_busy(void),RTDynamicCast(int4*,int4,int4,int4,int4); int4 i,k,c=-1,sum=0,g=Get_ShlGlobals(),GX=*(int4*)(g+700),GY=*(int4*)(g+0x2c0),mouse_in=0,busy; float w,h,a,b;
+  kon=0; if(!dlx_phone||dlx_desk||dlx_case_pct<=100)return; for(i=0;i<nn;i++)if(dlx_iscase(now[i].s)){c=i;break;} if(c<0||now[c].r[0]>=now[c].r[2])return;
+  for(k=0;k<4;k++)kcase[k]=now[c].r[k]+(k&1?GY:GX); if(kcase[2]<4||kcase[3]<4||kcase[0]>dlx_w-4||kcase[1]>dlx_h-4)return;
+  busy=dlx_door_busy(); kdoor[0]=(kcase[0]+kcase[2])/2;kdoor[1]=kcase[3];
+  for(i=0;i<nn;i++)if(!now[i].carried){ E *e=&now[i]; int4 *s=e->s,id=id_of(s),x=(e->r[0]+e->r[2])/2+GX,y=(e->r[1]+e->r[3])/2+GY,in=x>=kcase[0]&&x<kcase[2]&&y>=kcase[1]&&y<kcase[3]; if(i==c){e->kase=1;continue;}
+      if(id==1001&&in){ e->kase=1; e->kd=busy||e->kd; kdoor[0]=x;kdoor[1]=e->r[3]+GY; continue; }
+      if(!in)continue; if(e->held){ mouse_in=1; e->kase=e->kd=1; continue; } if(id>=1002&&id<1005){ e->kase=1; continue; }
+      if(e->ball){ int4 st=*(int4*)((char*)s+0x3d04); if(drawer(s)==(int4)PetSprite__Draw&&st>=0xd&&st<=0x10)e->kase=e->kd=1; continue; }
+      if(i>c){ int4 *t=(int4*)RTDynamicCast(s,0,A(0x63bf48),A(0x6450a8),0); if(t&&t[0xed9]==(int4)(now[c].s+0xd0c))e->kase=1; } }
+  for(i=1;i<nn;i++)if(now[i].carried){ now[i].kase=now[i-1].kase; now[i].kd|=now[i-1].kd; }
+  w=kcase[2]-kcase[0];h=kcase[3]-kcase[1]; kz=dlx_case_pct*.01f; if(h*kz>dlx_h-12)kz=(dlx_h-12)/h; if(w*kz>dlx_w-12)kz=(dlx_w-12)/w; if(kz<1)kz=1;
+  kx=kdoor[0]*(1-kz);ky=kdoor[1]*(1-kz); a=kx+kcase[0]*kz;b=kx+kcase[2]*kz; if(b>dlx_w-4)kx-=b-(dlx_w-4); if(a<4)kx+=4-a; a=ky+kcase[1]*kz;b=ky+kcase[3]*kz; if(b>dlx_h-4)ky-=b-(dlx_h-4); if(a<4)ky+=4-a;
+  kon=1; for(i=0;i<nn;i++)if(now[i].kase)sum=sum*31+(int4)now[i].s; if(sum!=ksum||(stepno&31)==0){ ksum=sum; now[c].kd=1; } (void)mouse_in;
+}
 /* rain and snow fall behind the case, not over it */
 static int4 is_drop(int4 *s){ int4 *a=*(int4**)A(0x66a820),*w=a?(int4*)a[0x26e]:0,k; if(!w||dlx_desk)return 0; for(k=0;k<2;k++){ int4 *f=(int4*)w[k]; if(f&&f[0xf1e]>0&&f[0xf18]&&s!=f&&*s==**(int4**)f[0xf18])return 1; } return 0; }
 static int4 dropped;
@@ -159,7 +181,7 @@ void __cdecl dlx_snap(int4 *st,int4 *list,int4 *region)
   add_drops(list);
   for(i=0;i<list[1];i++){ int4 *s=*(int4**)(list[0]+i*4); if(*(char*)((int4)s+0x136))continue; ((void(__attribute__((thiscall))*)(int4*))VT(s,0x50))(s); }
   for(j=0;j<nw;j++){ if(was[j].slot>=0)used[was[j].slot]=0; if(was[j].shown&&!find(now,nn,was[j].s,j)){pending(was[j].d);if(was[j].ball)pending(was[j].z);} }
-  nw=0; active=1; frames=0; steptime=us();
+  nw=0; active=1; frames=0; steptime=us(); { int4 on=kon; sort_case(); if(on!=kon)told=1; }
 
 
 }
@@ -217,7 +239,7 @@ static uint4 *space(void){ if(!buf)buf=(uint4*)sub_463ff0(1924*772*4); return bu
 /* a stopwatch: [0] things' pictures, [1] sharper copies, [2] the room's changes, [3] the same in HD, [4] all of one frame, [5] one step of the game, [6] sending it to the card: times, microseconds, the longest */
 int4 dlx_prof[8][3],dlx_who[24][4]; static void lap(int4 k,int4 t){ t=us()-t; dlx_prof[k][0]++; dlx_prof[k][1]+=t; if(t>dlx_prof[k][2])dlx_prof[k][2]=t; }
 static int4 lift(int4 *port,int4 *r,uint4 *o)
-{ uint1 *bits=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(port,4))(port); int4 st=port[7],w=r[2]-r[0],x,y; if(!bits||!o)return 0;
+{ uint1 *bits=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(port,4))(port); int4 st=port[7],w=r[2]-r[0],x,y; if(!bits||!o)return 0; { extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 q[5]={(int4)(bits+(port[6]-(r[1]+port[4])-1)*st+(r[0]+port[3])*3),st,(int4)o,w,r[3]-r[1]}; if(w>0&&r[3]>r[1]&&dlx_native(13,q,0,0,0))return 1; }
   for(y=r[1];y<r[3];y++){ uint1 *q=bits+(port[6]-(y+port[4])-1)*st+(r[0]+port[3])*3; for(x=0;x<w;x++,q+=3)*o++=q[0]|q[1]<<8|q[2]<<16|0xff000000; } return 1; }
 static int4 inport(int4 *port,int4 *r){ if(r[0]<-port[3])r[0]=-port[3]; if(r[1]<-port[4])r[1]=-port[4]; if(r[2]>port[5]-port[3])r[2]=port[5]-port[3]; if(r[3]>port[6]-port[4])r[3]=port[6]-port[4]; return r[0]<r[2]&&r[1]<r[3]; }
 /* the helpers have the sharp one ready? */
@@ -245,11 +267,12 @@ static int4 picture(int4 *s,int4 *r,int4 phase,int4 fresh,int4 *c)
     lap(0,t0); { extern int4 dlx_who[24][4]; int4 id=*(int2*)((char*)s+0x3694),q; for(q=0;q<20&&dlx_who[q][0]!=id&&dlx_who[q][0];q++); if(q<20){dlx_who[q][0]=id;dlx_who[q][1]++;dlx_who[q][2]+=us()-t0;dlx_who[q][3]=(c[2]-c[0])<<16|(c[3]-c[1]);} } }
   pic[k].s=s;pic[k].phase=phase;pic[k].step=stepno;pic[k].w=c[2]-c[0];pic[k].h=c[3]-c[1];pic[k].used=stepno; return k;
 }
-static float GX,GY;
+static float GX,GY; extern void dlx_outline_on(int4); extern int4 dlx_photo; extern int4 __cdecl dlx_photo_has(int4); static int4 shooting;
+static int4 picked(int4 *s){ int4 id=*(int2*)((char*)s+0x3694); if(!dlx_photo||id<3000||id>3999)return 0; { int4 st=*(int4*)((char*)s+0x3d04); if(st>=0xd&&st<=0x10)return 0; } return dlx_photo_has(id); }
 /* XBallz::DisplayBallzFrame: what a pet wears or carries, at its place between the balls */
 int4 dlx_rec_attach(int4 *s,int4 *port,int4 phase)
 {
-  int4 c[4],r[4],k,i,fresh; if(!dlx_rec)return 0; for(i=0;i<4;i++)r[i]=s[0x50+i]; for(k=-1,i=0;i<NPIC;i++)if(pic[i].s==s&&pic[i].phase==phase)k=i; fresh=k<0||pic[k].step!=stepno;
+  int4 c[4],r[4],k,i,fresh; { extern int4 dlx_outline; if(dlx_outline)return 1; } if(!dlx_rec)return 0; for(i=0;i<4;i++)r[i]=s[0x50+i]; for(k=-1,i=0;i<NPIC;i++)if(pic[i].s==s&&pic[i].phase==phase)k=i; fresh=k<0||pic[k].step!=stepno;
   if((k=picture(s,r,phase,fresh,c))>=0)dlx_gs_quad(k,c[0]+GX,c[1]+GY,c[2]+GX,c[3]+GY,0,0,(c[2]-c[0])*pic[k].z,(c[3]-c[1])*pic[k].z,1); return 1;
 }
 static void strip(float x0,float y0,float x1,float y1,float u,float v,float a){ dlx_gs_quad(-1,x0,y0,x1,y1,u,v,u+x1-x0,v+y1-y0,a); }
@@ -293,6 +316,7 @@ static int4 scene(int4 t)
       if(!mine||lamps&&!n->ball&&(q[0]+q[2])/2>cr[0]&&(q[0]+q[2])/2<cr[2]&&(q[1]+q[3])/2>cr[1]&&(q[1]+q[3])/2<cr[3])dlx_light_none(); else dlx_light_at((q[0]+q[2])*.5f,n->ball?q[3]-10:(q[1]+q[3])*.5f,lamps); }
     if(n->ball){ int4 dst[4],clip[4]; if(q[0]+GX>dlx_w+60||q[2]+GX<-60||q[1]+GY>dlx_h+60||q[3]+GY<-60)continue;
       H.b=(int4*)n->s[0xc20];H.e=n;H.t=t;H.on=0; if(n->held){H.dx=mx-pmx;H.dy=my-pmy;}else H.dx=H.dy=0; { int4 hx=0,hy=0,x,y; if(n->held){mouse(&x,&y);hx=x-mx;hy=y-my;} H.ax=hx-q[0];H.ay=hy-q[1]; } for(k=0;k<4;k++)dst[k]=clip[k]=q[k];
+      if(picked(n->s)){ dlx_light_none(); dlx_outline_on(1); dlx_rec_begin(q[0],q[1],GX,GY,sx); ((void(__attribute__((thiscall))*)(int4*,int4*,int4*,int4*,int4))VT(n->s,0x74))(n->s,dst,clip,port,0); dlx_rec_end(); dlx_outline_on(0); for(k=0;k<4;k++)dst[k]=clip[k]=q[k]; if(lit)dlx_light_at((q[0]+q[2])*.5f,q[3]-10,lamps); H.on=0; }
       dlx_rec_begin(q[0],q[1],GX,GY,sx); ((void(__attribute__((thiscall))*)(int4*,int4*,int4*,int4*,int4))VT(n->s,0x74))(n->s,dst,clip,port,0); dlx_rec_end(); H.e=0;
       { extern void dlx_pond_strips(int4*,void(*)(float,float,float,float,float,float,float)); dlx_pond_strips(n->s,strip); }
     } else { int4 c[4],*r=n->r; float dx=q[0]-r[0],dy=q[1]-r[1]; int4 same=n->have&&t<1024&&!n->held&&n->p[2]-n->p[0]==r[2]-r[0]&&n->p[3]-n->p[1]==r[3]-r[1]; if(q[0]>=q[2]||q[1]>=q[3])continue;
@@ -312,6 +336,60 @@ static void draw(int4 t);
 int4 dlx_left;
 void __cdecl dlx_scene_leave(int4 forgood){ static int4 busy; if(!dlx_scene||busy)return; if(forgood)dlx_left=1; busy=1; dlx_scene=0; cpu=1; if(active&&stage)draw(1024); cpu=0; if(!forgood)dlx_scene=1; busy=0; newscene=1; }
 void __cdecl dlx_scene_lost(void){ picstep=-1; newscene=1; }
+/* one thing, where it is in this picture */
+static void paint(int4 i,int4 t,int4 hx,int4 hy)
+{
+    E *e=&now[i]; int4 k;
+    if(e->ball){ H.b=(int4*)e->s[0xc20];H.e=e;H.t=t;H.on=0; if(e->held){H.dx=mx-pmx;H.dy=my-pmy;}else H.dx=H.dy=0; H.ax=(e->held?hx:0)-Q[i][0];H.ay=(e->held?hy:0)-Q[i][1]; }
+    int4 *port=(int4*)stage[3], ox=port[3],oy=port[4], *r=Q[i];
+    if(!e->ball){
+      r=e->r;
+      port[3]=ox+Q[i][0]-r[0]; port[4]=oy+Q[i][1]-r[1];
+    }
+    int4 dst[4],clip[4];
+    for(k=0;k<4;k++)dst[k]=clip[k]=r[k];
+    if(e->ball&&!shooting&&picked(e->s)){ dlx_outline_on(1); ((void(__attribute__((thiscall))*)(int4*,int4*,int4*,int4*,int4))VT(e->s,0x74))(e->s,dst,clip,port,0); dlx_outline_on(0); for(k=0;k<4;k++)dst[k]=clip[k]=r[k]; H.on=0; }
+    ((void(__attribute__((thiscall))*)(int4*,int4*,int4*,int4*,int4))VT(e->s,0x74))(e->s,dst,clip,port,0);
+    port[3]=ox; port[4]=oy; H.e=0;
+}
+static int4 lift(int4 *port,int4 *r,uint4 *o); static int4 inport(int4 *port,int4 *r); static int4 pt,phx,phy,kneed;
+/* the case's board: once on black, once on white, the difference is what shines through */
+static void case_paint(void)
+{
+  int4 i,k,y,pass,g=Get_ShlGlobals(),GX=*(int4*)(g+700),GY=*(int4*)(g+0x2c0),c[4],n,w,*port=(int4*)stage[3]; static uint4 *wh; static int4 room; uint1 *bits; int4 d[4];
+  for(i=0;i<nn;i++)if(now[i].kase){ int4 *q=Q[i]; if(now[i].kd||!now[i].shown)kneed=1; for(k=0;k<4;k++)if(q[k]!=now[i].d[k])kneed=1; } if(kb&&!kneed)return; kneed=0; for(i=0;i<nn;i++)now[i].kd=0;
+  for(k=0;k<4;k++)c[k]=kcase[k]-(k&1?GY:GX)+(k==0?-70:k==1?-110:70); if(!inport(port,c))return; w=c[2]-c[0]; n=w*(c[3]-c[1]);
+  if(n>room){ if(kb){PetzDelete(kb);PetzDelete(wh);} room=n+20000; kb=(uint4*)sub_463ff0(room*4); wh=(uint4*)sub_463ff0(room*4); } if(!kb||!wh){room=0;kb=0;return;}
+  bits=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(port,4))(port); if(!bits)return;
+  for(pass=0;pass<2;pass++){ for(y=c[1];y<c[3];y++)__builtin_memset(bits+(port[6]-(y+port[4])-1)*port[7]+(c[0]+port[3])*3,pass?255:0,w*3);
+    for(i=0;i<nn;i++)if(now[i].kase&&!now[i].carried)paint(i,pt,phx,phy); lift(port,c,pass?wh:kb); }
+  { extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); static uint4 last; uint4 now_=0; if(dlx_native(14,kb,n,(uint4)wh,&now_)){ if(now_==last&&kr[0]==c[0]+GX&&kr[1]==c[1]+GY&&kr[2]==c[2]+GX&&kr[3]==c[3]+GY&&kold[2])return; last=now_; n=0; } }
+  for(i=0;i<n;i++){ uint4 p=kb[i],q=wh[i]; if(p==q)continue; { int4 a=(int4)(q>>8&255)-(int4)(p>>8&255),b=(int4)(q&255)-(int4)(p&255); if(b<a)a=b; if(a<0)a=0; kb[i]=(p&0xffffff)|(uint4)(255-a)<<24; if(a>254)kb[i]=0; } }
+  for(k=0;k<4;k++){ kr[k]=c[k]+(k&1?GY:GX); d[k]=(int4)((k&1?ky:kx)+kr[k]*kz)+(k<2?-2:3); }
+  dlx_mark(d[0]<kold[0]?d[0]:kold[0],d[1]<kold[1]?d[1]:kold[1],d[2]>kold[2]?d[2]:kold[2],d[3]>kold[3]?d[3]:kold[3]); for(k=0;k<4;k++)kold[k]=d[k];
+}
+/* the photo of the petz that are switched on: 0xAARRGGBB, first row first.  room = with what is behind them (but not the case, the pointer or the other petz) */
+extern int4 __cdecl Get_g_CursorSprite(void);
+static int4 petid_(int4 *s){ return *(int2*)((char*)s+0x3694); } static int4 ispet(int4 *s){ return petid_(s)>=3000&&petid_(s)<=3999; }
+uint4 *__cdecl dlx_shoot(int4 rm,int4 *W,int4 *H_)
+{
+  int4 i,j,k,g=Get_ShlGlobals(),*vis=(int4*)(g+0x2ac),r[4]={99999,99999,-99999,-99999},n=0,w,h,pass,*port,y,ox,oy; uint4 *o=0,*wh=0; uint1 *bits; extern int4 *dlx_out_pet(int4); if(!active||!stage)return 0; port=(int4*)stage[3]; if(!Q)Q=(int4(*)[4])sub_463ff0(MAXE*16); if(!Q)return 0;
+  for(i=0;i<nn;i++)for(k=0;k<4;k++)Q[i][k]=now[i].r[k];
+  for(i=0;i<nn;i++)if(ispet(now[i].s)&&picked(now[i].s)){ join(r,Q[i]); n++; for(j=i+1;j<nn&&now[j].carried;j++)join(r,Q[j]); } if(!n)return 0;
+  k=rm?30:6; r[0]-=k;r[1]-=k;r[2]+=k;r[3]+=k; ox=port[3];oy=port[4];
+  if(rm){ for(k=0;k<2;k++){ if(r[k]<vis[k])r[k]=vis[k]; if(r[k+2]>vis[k+2])r[k+2]=vis[k+2]; } } else { if(r[2]-r[0]>port[5])r[2]=r[0]+port[5]; if(r[3]-r[1]>port[6])r[3]=r[1]+port[6]; port[3]=-r[0];port[4]=-r[1]; }
+  w=r[2]-r[0];h=r[3]-r[1]; if(w<8||h<8||!inport(port,r)){ port[3]=ox;port[4]=oy; return 0; } w=r[2]-r[0];h=r[3]-r[1]; o=(uint4*)sub_463ff0(w*h*4+16); if(!rm)wh=(uint4*)sub_463ff0(w*h*4+16); bits=(uint1*)((int4(__attribute__((thiscall))*)(int4*))VT(port,4))(port); if(!o||!rm&&!wh||!bits){ port[3]=ox;port[4]=oy; return 0; }
+  shooting=1; if(rm)XStage__CopySavePort(stage,port,r);
+  for(i=0;i<nn;i++)if(now[i].ball||now[i].carried)for(k=0;k<4;k++){now[i].sv[k]=now[i].s[0x50+k];now[i].s[0x50+k]=Q[i][k];}
+  for(pass=0;pass<(rm?1:2);pass++){ if(!rm)for(y=0;y<h;y++)__builtin_memset(bits+(port[6]-(y+r[1]+port[4])-1)*port[7]+(r[0]+port[3])*3,pass?255:0,w*3);
+    for(i=0;i<nn;i++){ int4 *s=now[i].s,id=petid_(s); extern int dlx_skip_scenery(int4*); if(now[i].carried)continue; if(ispet(s)){ if(!picked(s))continue; } else if(!rm||now[i].kase||now[i].held||s==(int4*)Get_g_CursorSprite()||dlx_iscase(s)||id>=1000&&id<1005||dlx_skip_scenery(s))continue; else { int4 *t=0,*c=0; for(j=0;j<nn;j++)if(dlx_iscase(now[j].s))c=now[j].s; extern int4 __cdecl RTDynamicCast(int4*,int4,int4,int4,int4); t=c?(int4*)RTDynamicCast(s,0,A(0x63bf48),A(0x6450a8),0):0; if(t&&t[0xed9]==(int4)(c+0xd0c))continue; }
+      if(Q[i][0]>=r[2]||Q[i][2]<=r[0]||Q[i][1]>=r[3]||Q[i][3]<=r[1])continue; paint(i,1024,0,0); }
+    lift(port,r,pass?wh:o); }
+  for(i=0;i<nn;i++)if(now[i].ball||now[i].carried)for(k=0;k<4;k++)now[i].s[0x50+k]=now[i].sv[k];
+  shooting=0; port[3]=ox;port[4]=oy;
+  if(!rm){ for(i=0;i<w*h;i++){ uint4 p=o[i],q=wh[i]; int4 a,b; if(p==q)continue; a=(int4)(q>>8&255)-(int4)(p>>8&255);b=(int4)(q&255)-(int4)(p&255); if(b<a)a=b; if(a<0)a=0; a=255-a; if(a<3)o[i]=0; else { uint4 v=0; for(k=0;k<24;k+=8){ int4 c=(int4)(p>>k&255)*255/a; v|=(uint4)(c>255?255:c)<<k; } o[i]=v|(uint4)a<<24; } } PetzDelete(wh); }
+  *W=w;*H_=h; dlx_redraw(-4000,-4000,4000,4000); if(dlx_scene)newscene=1; return o;
+}
 static void draw(int4 t)
 {
   int4 i,j,k,x=0,y=0,hx=0,hy=0; if(!active||!stage)return; if(!Q)Q=(int4(*)[4])sub_463ff0(MAXE*16); if(!Q)return;
@@ -343,7 +421,7 @@ static void draw(int4 t)
       int4 ax=(Q[i][0]+Q[i][2])/2,ay=Q[i][3],dx=((Q[j][0]+Q[j][2])/2-ax)*(z-1024)/1024,dy=((Q[j][1]+Q[j][3])/2-ay)*(z-1024)/1024; Q[j][0]+=dx;Q[j][2]+=dx;Q[j][1]+=dy;Q[j][3]+=dy; } } }
   extern int4 dlx_pet_reach(int4*);                                    /* DELUXE: paws in the water reach over the edge of the picture */
   for(i=0;i<nn;i++){ E *e=&now[i]; int4 *q=Q[i],moved=!e->shown||e->dirty; if(e->carried)continue;
-    { int4 w=e->ball?dlx_pet_reach(e->s):0,a[4]={q[0]-w,q[1]-w,q[2]+w,q[3]+w};                       /* a = all that this picture may touch, z = what the last one did */
+    { int4 w=e->ball?dlx_pet_reach(e->s)+(dlx_photo?7:0):0,a[4]={q[0]-w,q[1]-w,q[2]+w,q[3]+w};                       /* a = all that this picture may touch, z = what the last one did */
       if(e->ball&&e->have&&t<1024&&!e->held){ int4 b[4]={e->p[0]-w,e->p[1]-w,e->p[2]+w,e->p[3]+w}; if(b[0]<a[2]&&a[0]<b[2]&&b[1]<a[3]&&a[1]<b[3])join(a,b); }
       if(w)moved=1; for(k=0;k<4;k++)if(q[k]!=e->d[k])moved=1;
       if(e->ball&&e->pslot>=0&&!moved){ Ball *m=pool+e->slot*MAXB,*b=pool+e->pslot*MAXB; for(k=0;k<e->n&&!moved;k++)if(m[k].x!=b[k].x||m[k].y!=b[k].y)moved=1; }
@@ -361,30 +439,22 @@ static void draw(int4 t)
     }
   }
   if(cpu){ int4 *w=(int4*)(Get_ShlGlobals()+0x2ac); nR=1; for(k=0;k<4;k++)R[0][k]=w[k]; }
-  if(!nR&&!told&&!newscene)return;
+  { int4 c=0; if(kon)for(i=0;i<nn;i++)c|=now[i].kase&&now[i].kd; if(!nR&&!told&&!newscene&&!c)return; }
   if(!cpu&&scene(t))return;
   if(!cpu&&dlx_scene){ int4 *w=(int4*)(Get_ShlGlobals()+0x2ac); dlx_scene=0; nR=1; for(k=0;k<4;k++)R[0][k]=w[k]; }
   if(XDrawPort__OpenScreenDrawPort())return;
-  for(i=0;i<nR;i++)XStage__CopySavePort(stage,(int4*)stage[3],R[i]);
+  if(!kon)for(i=0;i<nR;i++)XStage__CopySavePort(stage,(int4*)stage[3],R[i]);
   /* DELUXE: a clock's hands, frame contents, and case controls use
      absolute world positions. Translate the destination for a composite
      sprite, keeping all its parts in the same simulation pose. */
   for(i=0;i<nn;i++)if(now[i].ball||now[i].carried)
     for(k=0;k<4;k++){now[i].sv[k]=now[i].s[0x50+k];now[i].s[0x50+k]=Q[i][k];}
+  if(kon){ static int4 z; pt=t;phx=hx;phy=hy; case_paint(); (void)z; for(i=0;i<nR;i++)XStage__CopySavePort(stage,(int4*)stage[3],R[i]); }
   for(i=0;i<nn;i++){ E *e=&now[i]; int4 all[4]; if(e->carried)continue; for(k=0;k<4;k++)all[k]=Q[i][k]; for(j=i+1;j<nn&&now[j].carried;j++)join(all,Q[j]);
-    for(k=0;k<nR&&!hits(all,R[k]);k++); extern int dlx_skip_scenery(int4*); if(k==nR||dlx_skip_scenery(e->s)||dlx_desk&&dlx_desk_hides(e->s))continue;
-    if(e->ball){ H.b=(int4*)e->s[0xc20];H.e=e;H.t=t;H.on=0; if(e->held){H.dx=mx-pmx;H.dy=my-pmy;}else H.dx=H.dy=0; H.ax=(e->held?hx:0)-Q[i][0];H.ay=(e->held?hy:0)-Q[i][1]; }
-    int4 *port=(int4*)stage[3], ox=port[3],oy=port[4], *r=Q[i];
-    if(!e->ball){
-      r=e->r;
-      port[3]=ox+Q[i][0]-r[0]; port[4]=oy+Q[i][1]-r[1];
-    }
-    int4 dst[4],clip[4];
-    for(k=0;k<4;k++)dst[k]=clip[k]=r[k];
-    ((void(__attribute__((thiscall))*)(int4*,int4*,int4*,int4*,int4))VT(e->s,0x74))(e->s,dst,clip,port,0);
-    port[3]=ox; port[4]=oy; H.e=0; }
+    for(k=0;k<nR&&!hits(all,R[k]);k++); extern int dlx_skip_scenery(int4*); if(k==nR||kon&&e->kase||dlx_skip_scenery(e->s)||dlx_desk&&dlx_desk_hides(e->s))continue;
+    paint(i,t,hx,hy); }
   for(i=0;i<nR;i++)XDrawPort__XCopyBits((int4*)stage[3],*(int4**)A(0x663500),R[i],R[i],0);
-  if(told){told=0;dlx_mark(0,0,90,26);}
+  if(told){told=0;if(dlx_phone)dlx_mark(0,0,dlx_w/3,60);else dlx_mark(0,0,90,26);}
   XDrawPort__CloseScreenDrawPort();
   for(i=0;i<nn;i++){ E *e=&now[i]; for(k=0;k<4;k++){if(e->ball||e->carried)e->s[0x50+k]=e->sv[k];e->d[k]=Q[i][k];} e->shown=1; e->dirty=0; }
 }
@@ -436,7 +506,7 @@ static const uint1 FPSL[3][5]={{7,4,6,4,4},{7,5,7,4,4},{7,4,7,1,7}};
 void __cdecl dlx_fps_draw(uint4 *px,int4 x0,int4 y0,int4 x1,int4 y1)
 {
   extern int4 __cdecl dlx_gpu_used(void); static const unsigned char GPUL[3][5]={{7,4,5,5,7},{7,5,7,4,4},{5,5,5,5,7}}; int4 G=dlx_gpu_used()?4:0;   /* GPU behind it: the graphics card shows the picture */
-  int4 v=dlx_nfps>9999?9999:dlx_nfps,d[4],n=0,i,j,x,y,X=8,Y=8; do{d[n++]=v%10;v/=10;}while(v&&n<4);
-  for(y=0;y<20;y++)for(x=0;x<16+(n+3+G)*8+6;x++){ int4 sx=X-6+x,sy=Y-5+y; if(sx>=x0&&sx<x1&&sy>=y0&&sy<y1)px[sy*dlx_w+sx]=0xff000000|((px[sy*dlx_w+sx]>>2)&0x3f3f3f); }
-  for(i=0;i<n+3+G;i++)if(i!=n+3)for(y=0;y<10;y++)for(x=0;x<6;x++){ int4 on=i>n+3?GPUL[i-n-4][y/2]:i<n?DG[d[n-1-i]]>>((4-y/2)*3)&7:FPSL[i-n][y/2],sx=X+i*8+x+(i>=n?6:0),sy=Y+y; if((on>>(2-x/2)&1)&&sx>=x0&&sx<x1&&sy>=y0&&sy<y1)px[sy*dlx_w+sx]=0xffffffff; }
+  int4 v=dlx_nfps>9999?9999:dlx_nfps,d[4],n=0,i,j,x,y,X=8,Y=8,W=dlx_w; { extern int4 dlx_phone; extern int4 __cdecl dlx_ask(int4); extern int dlx_base[4]; if(dlx_phone){ int4 q=dlx_ask(0); X=(q>>16)+8;Y=(q&0xffff)+6; W=dlx_base[2]; } } do{d[n++]=v%10;v/=10;}while(v&&n<4);
+  for(y=0;y<20;y++)for(x=0;x<16+(n+3+G)*8+6;x++){ int4 sx=X-6+x,sy=Y-5+y; if(sx>=x0&&sx<x1&&sy>=y0&&sy<y1)px[sy*W+sx]=0xff000000|((px[sy*W+sx]>>2)&0x3f3f3f); }
+  for(i=0;i<n+3+G;i++)if(i!=n+3)for(y=0;y<10;y++)for(x=0;x<6;x++){ int4 on=i>n+3?GPUL[i-n-4][y/2]:i<n?DG[d[n-1-i]]>>((4-y/2)*3)&7:FPSL[i-n][y/2],sx=X+i*8+x+(i>=n?6:0),sy=Y+y; if((on>>(2-x/2)&1)&&sx>=x0&&sx<x1&&sy>=y0&&sy<y1)px[sy*W+sx]=0xffffffff; }
 }

@@ -215,7 +215,7 @@ static void scan(void)
 }
 
 /* ---- the pet door ---- */
-static int4 *thecase(void){int4 l[4],*p=(int4*)Get_g_Case(l),*c=(int4*)p[3]; if((int4*)l[1]!=l){((int4*)l[1])[2]=l[2];*(int4*)(l[2]+4)=l[1];} return c;}
+static int4 *thecase(void){ return *(int4**)A(0x66ab54); }
 int4 __cdecl dlx_iscase(int4 *s){return s==thecase();}
 static int4 oldsize,oldrect[4],fresh;
 int4 __cdecl dlx_desk_hides(int4 *s){if(dlx_desk&&*(int2*)((char*)s+0x3694)==1004)return 1; return dlx_desk&&!dlx_desk_door&&(s==thecase()||*(int2*)((char*)s+0x3694)==1001)&&!dlx_door_busy();}

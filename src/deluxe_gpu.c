@@ -119,7 +119,8 @@ static const DWORD PICT[]={0xffff0200, 0x0200001f,0x80000000,0xb0030000, 0x02000
   0x03000002,0x80030000,0xb0e40000,0xa1aa0000, 0x02000013,0x80030001,0x80e40000, 0x03000002,0x80030000,0x80e40000,0x81e40001, 0x03000002,0x80030001,0x80e40001,0xa1aa0000,
   0x04000004,0x80130001,0x80e40001,0xa0e40000,0xa0aa0000, 0x03000002,0x80030000,0x80e40000,0x80e40001, 0x03000002,0x80030000,0x80e40000,0xa0aa0000, 0x03000005,0x80030000,0x80e40000,0xa0e40001,
   0x03000042,0x800f0000,0x80e40000,0xa0e40800, 0x03000005,0x800f0000,0x80e40000,0xa0e40002, 0x02000001,0x800f0800,0x80e40000, 0x0000ffff};
-#define ATLAS 2048
+int dlx_gs_side=2048;
+#define ATLAS dlx_gs_side       /* 4096 where the card can: eight petz with big fur did not fit, and whoever was drawn last lost its colors */
 #define NTEX 480
 typedef struct { int kind,tex,first,n; float x0,y0,x1,y1,u0,v0,u1,v1,a,c[3]; } Item; static float tint[3]={1,1,1};      /* 0 background, 1 picture, 2 shapes */
 static Item *items; static int nitems,mitems; static float *vb; static WORD *ib; static int nshapes,mshapes;
@@ -132,11 +133,12 @@ int dlx_gs_ready(void)
 {
   static const D3DVERTEXELEMENT9 E[]={{0,0,3,0,0,0},{0,16,3,0,5,0},{0,32,3,0,5,1},{0,48,3,0,5,2},{0,64,3,0,5,3},{0,80,3,0,5,4},{0,96,3,0,5,5},{0,112,3,0,5,6},D3DDECL_END()}; D3DCAPS9 c; static int no;
   if(!dev||no)return 0; if(scene_ok)return 1;
-  if(IDirect3DDevice9Ex_GetDeviceCaps(dev,&c)<0||(c.PixelShaderVersion&0xffff)<0x300||c.MaxTextureWidth<ATLAS){L("no: shader model ",c.PixelShaderVersion,1);logout();dlx_gs_state=-1;no=1;return 0;}
+  if(IDirect3DDevice9Ex_GetDeviceCaps(dev,&c)<0||(c.PixelShaderVersion&0xffff)<0x300||c.MaxTextureWidth<2048){L("no: shader model ",c.PixelShaderVersion,1);logout();dlx_gs_state=-1;no=1;return 0;}
   { HRESULT a=IDirect3DDevice9Ex_CreateVertexShader(dev,VSBALL,&vsb),b=IDirect3DDevice9Ex_CreatePixelShader(dev,PSBALL,&psb),e=IDirect3DDevice9Ex_CreatePixelShader(dev,PICT,&psp),d=IDirect3DDevice9Ex_CreateVertexDeclaration(dev,E,&decl); L("shader model ",c.PixelShaderVersion,1); L("petz, corners (0 = accepted) ",a,1); L("petz, dots ",b,1); L("pictures ",e,1); L("layout ",d,1);
   if(a<0||b<0||e<0||d<0){L("the card's own scene: refused",0,2);logout();dlx_gs_state=-1;dlx_gs_drop();no=1;return 0;} }
 #define MAKE(w,h,f,m,t) (IDirect3DDevice9Ex_CreateTexture(dev,w,h,1,0,f,D3DPOOL_SYSTEMMEM,&m,0)>=0&&IDirect3DDevice9Ex_CreateTexture(dev,w,h,1,0,f,D3DPOOL_DEFAULT,&t,0)>=0)
-  if(!MAKE(ATLAS,ATLAS,D3DFMT_L8,atm,att)||!MAKE(256,32,D3DFMT_A8R8G8B8,plm,plt)){L("no room for the tables",0,2);logout();dlx_gs_state=-1;dlx_gs_drop();no=1;return 0;}
+  dlx_gs_side=c.MaxTextureWidth>=4096&&c.MaxTextureHeight>=4096?4096:2048; if(dlx_gs_side==4096&&!MAKE(ATLAS,ATLAS,D3DFMT_L8,atm,att)){ if(atm)IDirect3DTexture9_Release(atm); if(att)IDirect3DTexture9_Release(att); atm=att=0; dlx_gs_side=2048; }
+  if((!atm&&!MAKE(ATLAS,ATLAS,D3DFMT_L8,atm,att))||!MAKE(256,32,D3DFMT_A8R8G8B8,plm,plt)){L("no room for the tables",0,2);logout();dlx_gs_state=-1;dlx_gs_drop();no=1;return 0;}
   { D3DLOCKED_RECT l; unsigned s=20021107; if(IDirect3DTexture9_LockRect(plm,0,&l,0,0)>=0){ for(int y=0;y<32;y++)for(int x=0;x<256;x++){ s=s*1664525u+1013904223u; ((unsigned*)((char*)l.pBits+y*l.Pitch))[x]=y?(s>>24)*0x10101u|0xff000000u:0; } IDirect3DTexture9_UnlockRect(plm,0); } pld=1; }   /* row 0: the colours, below: the unrest of the fur */
   L("the card's own scene: on",0,2); logout(); dlx_gs_state=1; scene_ok=1; return 2;
 }

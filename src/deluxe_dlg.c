@@ -155,8 +155,36 @@ static void clamp(int4 h){ Win *p=P(h); int4 m=p->nrow-visrows(h); if(p->top>m)p
 static int4 multi(Win *p){ return p->cls==LISTBOX&&(p->st&0x808); }
 #define FILES 28790
 static uint1 fkind(int4); static void ficon(int4,int4,int4,int4,int4);
+/* ---- the file list as little pictures: fview 0 = lines, 1 = small, 2 = large ---- */
+extern int4 dlx_port; static int4 fview; static struct { int4 bm,done; } *fth; static int4 nfth;
+static void bar(int4 dc,int4 x,int4 y,int4 h,int4 n,int4 v,int4 top);
+#define GRID(p) (fview&&(p)->id==FILES&&(p)->cls==LISTBOX)
+static void gcell(int4 h,int4 *g){ Win *p=P(h); int4 w=fview==2?176:104; measure(h); g[0]=(p->w-18)/w; if(g[0]<1)g[0]=1; g[1]=(p->w-18)/g[0]; g[2]=(fview==2?132:78)+high()+10; g[3]=(p->h-4)/g[2]; if(g[3]<1)g[3]=1; g[2]=(p->h-4)/g[3]; }      /* columns, width, height, rows that fit */
+static void gclamp(Win *p,int4 *g){ int4 m=((p->nrow+g[0]-1)/g[0]-g[3])*g[0]; if(p->top>m)p->top=m; if(p->top<0)p->top=0; p->top-=p->top%g[0]; }
+static void gshow(int4 h,int4 i){ Win *p=P(h); int4 g[4]; gcell(h,g); if(i>=0){ if(i<p->top)p->top=i; if(i>=p->top+g[0]*g[3])p->top=i-g[0]*(g[3]-1); } gclamp(p,g); }
+static void gpaint(int4 h,int4 dc)
+{ Win *p=P(h); static int4 md; int4 g[4],i,sb; gcell(h,g); gclamp(p,g); sb=(p->nrow+g[0]-1)/g[0]>g[3]; if(!md)md=((F1)IAT(0x5a70ac))(0);
+  dlx_box(dc,0,0,p->w,p->h,focus==h?0xffffff:dlx_line); dlx_box(dc,1,1,p->w-1,p->h-1,FIELD); if(!p->nrow)say(dc,"There are no files of this kind here.",-1,10,10,p->w-10,p->h-10,0x25|0x800,DIM);
+  for(i=0;i<g[0]*(g[3]+1)&&p->top+i<p->nrow;i++){ Row *r=p->row+p->top+i; int4 x=2+i%g[0]*g[1],y=2+i/g[0]*g[2],yy=y+g[2],k=fkind(r->data),th=g[2]-high()-10,cx=x+g[1]/2,cy=y+4+th/2; if(y>=p->h-2)break; if(yy>p->h-2)yy=p->h-2; if(i/g[0]>=g[3]&&yy-y<th/2)break;
+    if(multi(p)?r->sel:p->cur==p->top+i)dlx_box(dc,x+1,y+1,x+g[1]-1,yy-1,PICK);
+    if(i/g[0]>=g[3])continue;
+    if(k==2){ int4 u=th/8,w=u*3,t=cy-u*2; dlx_box(dc,cx-w,t,cx-w/4,t+u,0xf0c850); dlx_box(dc,cx-w,t+u/2,cx+w,t+u*4,0xf0c850); dlx_box(dc,cx-w,t+u,cx+w,t+u*4,0xffe080); }
+    else if(r->data<nfth&&fth[r->data].bm){ int4 bm[6]={0},o; ((F3)IAT(0x5a70b8))(fth[r->data].bm,24,(int4)bm); o=((F2)IAT(0x5a7068))(md,fth[r->data].bm); ((F9)IAT(0x5a70b0))(dc,cx-bm[1]/2,cy-bm[2]/2,bm[1],bm[2],md,0,0,0xcc0020); ((F2)IAT(0x5a7068))(md,o); }
+    else { int4 u=th/6,L=r->data<nfth&&fth[r->data].done; dlx_box(dc,cx-u*2,cy-u*2,cx+u*2,cy+u*2,L?0xffffff:dlx_line); dlx_box(dc,cx-u*2+1,cy-u*2+1,cx+u*2-1,cy+u*2-1,L?0xe8eef4:FIELD); if(L)for(th=-1;th<2;th++)dlx_box(dc,cx-u-u/3,cy+th*u/2,cx+u+u/3,cy+th*u/2+2,dlx_line); }
+    say(dc,r->s,-1,x+4,yy-high()-5,x+g[1]-4,yy-2,0x8000|0x25|0x800,0xffffff); }
+  if(sb)bar(dc,p->w-13,2,p->h-4,(p->nrow+g[0]-1)/g[0],g[3],p->top/g[0]); }
+static void pick(int4 h,int4 i);
+static int4 gmsg(int4 h,int4 m,int4 a,int4 b)
+{ Win *p=P(h); int4 g[4],i,n,R; static int4 y0,t0,moved; gcell(h,g); R=(p->nrow+g[0]-1)/g[0];
+  switch(m){
+  case 0x201: case 0x203: if(R>g[3]&&(int2)b>=p->w-14){ p->open=1; goto slide; } p->open=2;y0=b>>16;t0=p->top;moved=0; i=((int2)b-2)/g[1]; if(i>=g[0]||(int2)b<2)return 0; i+=((b>>16)-2)/g[2]*g[0]+p->top; if(i<0||i>=p->nrow)return 0; if(m==0x203){ tell(h,2); return 0; }
+    if(multi(p)){ if(!(keyd(0x11)&0x8000))for(n=0;n<p->nrow;n++)if(n!=i)p->row[n].sel=0; p->row[i].sel=keyd(0x11)&0x8000?!p->row[i].sel:1; p->cur=i; dirt(h); tell(h,1); } else pick(h,i); return 0;
+  case 0x200: if(!(a&1)||capture!=h)return 0; if(p->open==1){ slide: n=R-g[3]; p->top=((b>>16)*(n+1))/(p->h<1?1:p->h)*g[0]; gclamp(p,g); dirt(h); } else if(p->open==2&&dlx_port){ n=y0-(b>>16); if(!moved&&n>-14&&n<14)return 0; moved=1; i=p->top; p->top=t0+(n<0?-((g[2]/2-n)/g[2]):(n+g[2]/2)/g[2])*g[0]; gclamp(p,g); if(p->top!=i)dirt(h); } return 0;      /* a finger pulls the pictures along */
+  case 0x202: p->open=0; return 0; case 0x20a: p->top+=(a>>16)>0?-g[0]:g[0]; gclamp(p,g); dirt(h); return 0;
+  case 0x100: n=g[0]; i=p->cur; i=a==0x25?i-1:a==0x27?i+1:a==0x26?i-n:a==0x28?i+n:a==0x21?i-n*g[3]:a==0x22?i+n*g[3]:a==0x24?0:a==0x23?p->nrow-1:-9999; if(i==-9999)return 0; if(i<0)i=0; if(i>=p->nrow)i=p->nrow-1; if(i>=0){ gshow(h,i); pick(h,i); dirt(h); } return 0;
+  } return -12345; }
 static void paintlist(int4 h,int4 dc)
-{ Win *p=P(h); int4 i,rh=rowh(h),v=visrows(h),sb=p->nrow>v; uint4 c; clamp(h); dlx_box(dc,0,0,p->w,p->h,focus==h?0xffffff:dlx_line); dlx_box(dc,1,1,p->w-1,p->h-1,FIELD); c=fieldcolor(h,0x134,dc,p->w,p->h); if(c==0xffffffff)c=0xffffff;
+{ Win *p=P(h); int4 i,rh=rowh(h),v=visrows(h),sb=p->nrow>v; uint4 c; if(GRID(p)){ gpaint(h,dc); return; } clamp(h); dlx_box(dc,0,0,p->w,p->h,focus==h?0xffffff:dlx_line); dlx_box(dc,1,1,p->w-1,p->h-1,FIELD); c=fieldcolor(h,0x134,dc,p->w,p->h); if(c==0xffffffff)c=0xffffff;
   for(i=0;i<v&&p->top+i<p->nrow;i++){ Row *r=p->row+p->top+i; int4 y=2+i*rh,x1=p->w-(sb?14:2); if(!(p->st&0x4000)&&(multi(p)?r->sel:p->cur==p->top+i))dlx_box(dc,2,y,x1,y+rh,PICK); if(p->id==FILES)ficon(dc,5,y,rh,fkind(r->data)); say(dc,r->s,-1,p->id==FILES?22:5,y,x1,y+rh,0x24|0x800|(p->st&0x80?0x40:0),c); }
   if(sb)bar(dc,p->w-13,2,p->h-4,p->nrow,v,p->top); }
 /* the open part of a combo box, in the client area of the dialog; vis = lines that fit */
@@ -178,13 +206,14 @@ static int4 listmsg(int4 h,int4 m,int4 a,int4 b)
   switch(m){
   case 0x180: return addrow(h,(char*)b,-2); case 0x181: return addrow(h,(char*)b,a); case 0x182: if(a<0||a>=p->nrow)return -1; droprow(p,a); dirt(h); return p->nrow;
   case 0x184: while(p->nrow)droprow(p,p->nrow-1); p->cur=-1;p->top=0; if(p->cls==COMBO&&(p->st&3)!=3)settext(p,""); dirt(h); return 0; case 0x18b: return p->nrow; case 0x188: return p->cur;
-  case 0x186: if(a<-1||a>=p->nrow)a=-1; p->cur=a; if(p->cls==COMBO){ if((p->st&3)!=3)settext(p,a>=0?p->row[a].s:""); } else if(a>=0){ n=visrows(h); if(a<p->top)p->top=a; if(a>=p->top+n)p->top=a-n+1; } dirt(h); return a;
+  case 0x186: if(a<-1||a>=p->nrow)a=-1; p->cur=a; if(p->cls==COMBO){ if((p->st&3)!=3)settext(p,a>=0?p->row[a].s:""); } else if(a>=0&&GRID(p))gshow(h,a); else if(a>=0){ n=visrows(h); if(a<p->top)p->top=a; if(a>=p->top+n)p->top=a-n+1; } dirt(h); return a;
   case 0x189: if(a<0||a>=p->nrow)return -1; n=len(p->row[a].s); __builtin_memcpy((char*)b,p->row[a].s,n+1); return n; case 0x18a: return a<0||a>=p->nrow?-1:len(p->row[a].s);
   case 0x18f: return p->nrow?find(p,a,(char*)b,0):-1; case 0x1a2: return p->nrow?find(p,a,(char*)b,1):-1; case 0x18c: i=p->nrow?find(p,a,(char*)b,0):-1; if(i>=0)listmsg(h,0x186,i,0); return i;
   case 0x199: return a<0||a>=p->nrow?-1:p->row[a].data; case 0x19a: if(a<0||a>=p->nrow)return -1; p->row[a].data=b; return 0;
   case 0x185: if(b<0)for(i=0;i<p->nrow;i++)p->row[i].sel=a!=0; else if(b<p->nrow)p->row[b].sel=a!=0; dirt(h); return 0; case 0x187: return a<0||a>=p->nrow?-1:multi(p)?p->row[a].sel:p->cur==a; case 0x190: for(n=i=0;i<p->nrow;i++)n+=p->row[i].sel; return n;
   case 0x191: for(n=i=0;i<p->nrow&&n<a;i++)if(p->row[i].sel)((int4*)b)[n++]=i; return n; case 0x18e: return p->top; case 0x197: p->top=a; clamp(h); dirt(h); return 0; case 0x1a1: return rowh(h);
   }
+  if(GRID(p)&&(i=gmsg(h,m,a,b))!=-12345)return i;
   if(p->cls==LISTBOX)switch(m){
   case 0x201: case 0x203: if(p->nrow>visrows(h)&&(int2)b>=p->w-14){ p->open=1; goto slide; } p->open=0; i=p->top+((b>>16)-2)/rowh(h); if(i<0||i>=p->nrow||(p->st&0x4000))return 0; if(m==0x203){ tell(h,2); return 0; }
     if(multi(p)){ if(!(p->st&8)&&!(keyd(0x11)&0x8000))for(n=0;n<p->nrow;n++)if(n!=i)p->row[n].sel=0; p->row[i].sel=(p->st&8)||(keyd(0x11)&0x8000)?!p->row[i].sel:1; p->cur=i; dirt(h); tell(h,1); } else pick(h,i); return 0;
@@ -345,7 +374,7 @@ static void paintall(void)
 }
 static void drain(void){ int4 i,n=qn; static struct { int4 h,m,a,b; } c[64]; for(i=0;i<n;i++){ c[i].h=que[i].h;c[i].m=que[i].m;c[i].a=que[i].a;c[i].b=que[i].b; } qn=0; for(i=0;i<n;i++)if(is(c[i].h))send(c[i].h,c[i].m,c[i].a,c[i].b); }
 void __cdecl dlx_dlg_tick(void)                                        /* every 50 ms and after every message */
-{ static int4 blink,lastborn; lastpump=now(); if(!ntop)return; if(qn)drain(); { int4 i; for(i=0;i<ntop;i++)if(P(tops[i])->born&&now()-lastborn>400){ lastborn=now(); if(now()-P(tops[i])->born>4000)P(tops[i])->born=0; P(tops[i])->dirty=1; } }     /* the editor has its picture only after making the page */
+{ static int4 blink,lastborn,lastfile; extern void __cdecl dlx_file_tick(void); lastpump=now(); if(!ntop)return; if(now()-lastfile>=50||now()<lastfile){ dlx_file_tick(); lastfile=now(); if(!ntop)return; } if(qn)drain(); { int4 i; for(i=0;i<ntop;i++)if(P(tops[i])->born&&now()-lastborn>400){ lastborn=now(); if(now()-P(tops[i])->born>4000)P(tops[i])->born=0; P(tops[i])->dirty=1; } }     /* the editor has its picture only after making the page */
    if(focus&&is(focus)&&(P(focus)->cls==EDIT||P(focus)->cls==COMBO)&&blink!=(now()/500&1)){ blink=now()/500&1; dirt(focus); } paintall(); }
 /* ---- mouse and keys; x,y on the layer.  1 = used up ---- */
 static int4 under(int4 d,int4 x,int4 y,int4 *lx,int4 *ly)              /* the control at a place of the client area */
@@ -469,6 +498,8 @@ static int4 sized(int4 h,int4 x,int4 y,int4 w,int4 ht,int4 move,int4 size){ Win 
   if(!p->parent&&WIZARD(p)&&move){ if(x>=FAR/2){ p->ox=x-FAR;p->oy=y-FAR; } else place(p); p->dirty=1; return 1; } if(p->parent){ if(move){p->x=x;p->y=y;} if(size){p->w=w; p->h=p->cls==COMBO&&ht>60?p->h:ht;} dirt(h); return 1; } if(size&&(w!=p->W||ht!=p->H)&&w>0&&ht>0){ p->W=w;p->H=ht; p->w=w-2*SIDE;p->h=ht-p->frame-BOT; place(p); picture(p); } p->dirty=1; return 1; }
 static int4 __stdcall h_pos(int4 h,int4 a,int4 x,int4 y,int4 w,int4 ht,int4 f){ if(!is(h))return ((F7)o_pos)(h,is(a)?0:a,x,y,w,ht,f); sized(h,x,y,w,ht,!(f&2),!(f&1)); if(f&0x40)h_show(h,5); if(f&0x80)h_show(h,0); return 1; }
 static int4 __stdcall h_move(int4 h,int4 x,int4 y,int4 w,int4 ht,int4 r){ return is(h)?sized(h,x,y,w,ht,1,1):((int4(__stdcall*)(int4,int4,int4,int4,int4,int4))o_move)(h,x,y,w,ht,r); }
+/* moves a control (units of a dialog); h > 0: its new height */
+void __cdecl dlx_dlg_shift(int4 d,int4 id,int4 dy,int4 h){ int4 c; if(!is(d)||!(c=item(d,id)))return; units(P(topof(d))->font); P(c)->y+=Y(dy); if(h>0)P(c)->h=Y(h); dirt(d); }
 static int4 __stdcall h_mapdlg(int4 h,int4 r){ int4 *q=(int4*)r; if(!is(h))return o_mapdlg(h,r); units(P(topof(h))->font); q[0]=X(q[0]);q[2]=X(q[2]);q[1]=Y(q[1]);q[3]=Y(q[3]); return 1; }
 static int4 __stdcall h_isdlg(int4 h,int4 m){ return is(h)?0:o_isdlg(h,m); }
 static int4 __stdcall h_callproc(int4 p,int4 h,int4 m,int4 a,int4 b){ return is(h)&&p==(int4)ctl?ctl(h,m,a,b):is(h)?((F4)p)(h,m,a,b):o_callproc(p,h,m,a,b); }
@@ -477,6 +508,7 @@ static int4 __stdcall h_setcap(int4 h){ if(!is(h))return o_setcap(h); grab(h); r
 static int4 __stdcall h_create(int4 xs,int4 cls,int4 t,int4 st,int4 x,int4 y,int4 w,int4 ht,int4 par,int4 id,int4 inst,int4 lp)
 { int4 h; Win *p; if(!is(par))return ((F12)o_create)(xs,cls,t,st,x,y,w,ht,par,id,inst,lp); if(!(h=newwin(par)))return 0; p=P(h); p->cls=(uint4)cls<0x10000?STATIC:!cmp((char*)cls,"button")?BUTTON:!cmp((char*)cls,"edit")?EDIT:!cmp((char*)cls,"listbox")?LISTBOX:!cmp((char*)cls,"combobox")?COMBO:STATIC; p->id=id;p->st=st;p->ex=xs;p->x=x;p->y=y;p->w=w;p->h=ht; if(p->cls==COMBO){ measure(h); p->h=high()+8; } if(p->cls==EDIT){ p->limit=30000; } if(p->cls==EDIT||p->cls==LISTBOX)p->st|=0x800000; settext(p,(char*)t); dirt(h); return h; }
 #include "deluxe_file.h"
+#include "deluxe_photo.h"
 /* The Playscene Editor is a program part of its own (Editor.env): it gets the same answers as soon as it is loaded */
 static int4 __stdcall e_track(int4 menu,int4 fl,int4 x,int4 y,int4 z,int4 owner,int4 rc){ int4 r; mainmenu=1; r=h_track(menu,fl,x,y,z,owner,rc); mainmenu=0; return r; }
 static int4 __stdcall e_enum(int4 f,int4 v){ static F2 o; if(menutop)return 1; if(!o)o=(F2)kern("user32.dll","EnumWindows"); return o(f,v); }

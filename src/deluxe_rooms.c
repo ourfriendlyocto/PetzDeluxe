@@ -311,3 +311,14 @@ void __cdecl dlx_ship_rect(int4 *s,int4 *r){
     int4 dx=(r[0]+r[2]-1024)*(dlx_w-1024+width+2)/2048;
     r[0]+=dx;r[2]+=dx;
 }
+/* Mr Knight's game (rock, paper, scissors): the score stands in the middle between the two alcoves, the three signs in a row under it.
+   In 2002 they were in the left corner, half behind each other. */
+void __cdecl dlx_knight(int4 *r,int4 sign){ int4 dx=sign?306:407,dy=sign?10:4; if(r[0]>=r[2]||r[2]>420)return; r[0]+=dx;r[2]+=dx;r[1]+=dy;r[3]+=dy; }
+/* at the start of the game the waiting knight's head and arm stayed for a moment behind the new ones */
+static int4 begins(const char *s,const char *t){ while(*t)if(*s++!=*t++)return 0; return 1; }
+int4 dlx_knight_waits(int4 *s)
+{
+  int4 i,n; static int4 was; if(*(int2*)((char*)s+0x3694)<4000||!begins((char*)s+0x3696,"KnightHost"))return 0; n=*(int4*)A(0x66a860);
+  for(i=0;i<n;i++){ int4 *t=(*(int4***)A(0x66a85c))[i]; if(!t||*(char*)((char*)t+0x136)||*(int2*)((char*)t+0x3694)<4000||t[0x50]>=t[0x52])continue; if(begins((char*)t+0x3696,"Knight_Arm")||begins((char*)t+0x3696,"Knight_Head"))break; }
+  if((i<n)!=was){ extern void dlx_redraw(int4,int4,int4,int4); was=i<n; dlx_redraw(s[0x50]-60,s[0x51]-60,s[0x52]+60,s[0x53]+60); } return i<n;
+}

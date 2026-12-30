@@ -1390,6 +1390,7 @@ void __thiscall Sprite_Case__FixRects(int4 *this, uint4 a1_w)
       iStack_28 = iVar12 + 0x19;
       piVar7 = (int4 *)this[0xd9e];
       iStack_20 = iVar12 + 0x32;
+      { extern void __cdecl dlx_off_case(int4*,int4*); dlx_off_case(piVar7,&iStack_2c); }   /* DELUXE: petz do not ride on it */
       Ledge__SetBounds(piVar7,&iStack_2c);
     }
   }

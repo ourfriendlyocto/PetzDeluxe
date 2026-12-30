@@ -71,7 +71,10 @@ static void hook_int_(uc_engine *u,uint32_t no,void *x)
   case H_DRAW: gfx_draw(ram,(HDraw*)G(a[1])); break; case H_VIEW: gfx_view(ram,(HView*)G(a[1])); break;
   case H_NEWCODE: { uc_err z=uc_ctl_remove_cache(uc,(uint64_t)a[1],(uint64_t)a[1]+a[2]); if(z)plat_log("forget: %s",uc_strerror(z)); break; }
   case H_FREED: uc_ctl_remove_cache(uc,(uint64_t)a[1],(uint64_t)a[1]+a[2]); if(madvise(G(a[1]),a[2],MADV_DONTNEED))memset(G(a[1]),0,a[2]); break;
-  case H_NATIVE: r=gfx_native(ram,a[1],G(a[2]),a[3],a[4]); break;
+  case H_NATIVE: if(a[1]==10){ resolve((char*)G(a[2]),p,sizeof p); plat_saved(p); r=1; break; }      /* a file was made (or will be in a moment) that the player wants to have outside the game */
+    if(a[1]==11){ plat_pick((char*)G(a[2])); r=1; break; }                /* choose a file of the phone: "*.png;*.bmp" */
+    if(a[1]==12){ char *o=(char*)G(a[2]); char f[300]; int k; r=plat_picked(f,sizeof f); if(r==2){ k=snprintf(o,500,"C:\\Petz\\%s",f); for(;k>=0;k--)if(o[k]=='/')o[k]='\\'; } break; }     /* 0 not yet, 1 nothing chosen, 2 the file is there */
+    r=gfx_native(ram,a[1],G(a[2]),a[3],a[4]); break;
   case H_ROOM: r=plat_audio(0,0); break; case H_BLIT: { HBlit *z=(HBlit*)G(a[1]); int k; for(k=0;k<z->rows;k++)memmove(G(z->dst+k*z->dstride),G(z->src+k*z->sstride),z->bytes); break; }
   default: plat_log("unknown call %u",a[0]);
   }
@@ -87,6 +90,11 @@ static void hook_int(uc_engine *u,uint32_t no,void *x){ uint32_t c=reg(UC_X86_RE
 static double htime[128]; static int hcalls[128];
 static uint32_t cnt[RAM>>4]; static uint32_t ptab; static void hook_pr(uc_engine *u,uint64_t a,uint32_t n,void *x){ if(ptab)cnt[a>>4]+=n; }
 void prof(int on){ if(on)ptab=1; else { FILE *f=fopen("/tmp/prof.txt","w"); uint32_t i; ptab=0; for(i=0;i<128;i++)if(htime[i]>5)plat_log("host call %u: %d times, %.0f ms",i,hcalls[i],htime[i]); for(i=0;i<RAM>>4;i++)if(cnt[i])fprintf(f,"%x %u\n",i<<4,cnt[i]); fclose(f); } }
+#endif
+#ifdef SAMPLE      /* where the time really goes: looks every 2 ms */
+#include <pthread.h>
+static double htime[128]; static int hcalls[128]; static uint32_t cnt[RAM>>4]; static uint32_t ptab; static volatile uint32_t tick_; static uint32_t runs[0x300000>>0]; static void hook_at(uc_engine *u,uint64_t a,uint32_t n,void *x){ tick_=a; if(ptab&&a>=0x400000&&a<0x700000)runs[a-0x400000]++; } static void *sampler(void *x){ for(;;){ usleep(2000); if(ptab)cnt[tick_>>4]++; } }
+void prof(int on){ if(on)ptab=1; else { FILE *f=fopen("/tmp/prof.txt","w"); uint32_t i; ptab=0; for(i=0;i<RAM>>4;i++)if(cnt[i])fprintf(f,"%x %u\n",i<<4,cnt[i]); fclose(f); f=fopen("/tmp/runs.txt","w"); for(i=0;i<0x300000;i++)if(runs[i]>20)fprintf(f,"%08x %u\n",i+0x400000,runs[i]); fclose(f); } }
 #endif
 uint8_t *host_ram(void){ return ram; }
 static bool hook_bad(uc_engine *u,uc_mem_type ty,uint64_t ad,int size,int64_t v,void *x){ plat_log("memory %s %x at eip %x",ty==UC_MEM_FETCH_UNMAPPED?"run":ty==UC_MEM_WRITE_UNMAPPED?"write":"read",(uint32_t)ad,reg(UC_X86_REG_EIP)); return false; }
@@ -111,7 +119,11 @@ int host_run(const char *game,const char *sys,const char *user,const char *exe)
   { uc_hook h3; uc_hook_add(uc,&h3,UC_HOOK_BLOCK,hook_pr,0,1,0); }
 #endif
   if(!(entry=loadsys())){ plat_log("petzsys.dll is missing"); return 1; } sp=0x3ffff0; strcpy((char*)G(0x2000),exe); *(uint32_t*)G(sp)=0x2000; sp-=4; *(uint32_t*)G(sp)=0; setreg(UC_X86_REG_ESP,sp);
-  while(!leaving){ e=uc_emu_start(uc,entry,0,0,0); if(leaving)break; if(asked){ asked=0; dump(); }
+#ifdef SAMPLE
+  { pthread_t t; pthread_create(&t,0,sampler,0); uc_hook h4; uc_hook_add(uc,&h4,UC_HOOK_BLOCK,hook_at,0,1,0); }
+#endif
+  while(!leaving){ e=uc_emu_start(uc,entry,0,0,0); if(leaving)break; 
+    if(asked){ asked=0; dump(); }
     if(e){ plat_log("stopped: %s",uc_strerror(e)); dump(); return 2; } entry=reg(UC_X86_REG_EIP); if(!entry)break; }
   if(exitcode==99)dump(); plat_log("the game ended (%d)",exitcode); return exitcode;
 }

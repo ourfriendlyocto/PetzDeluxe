@@ -14,7 +14,8 @@ static float root(float v){ __asm__("fsqrt":"+t"(v)); return v; }
 #define MAXF(a,b) ((a)>(b)?(a):(b))
 /* ---- colours: the game's numbers -> the palette on the screen ---- */
 static void rgb(int4 c,float *o){ uint1 *p; if(c==0xff)c=0xf4; else if(c==0)c=0xf5; else if(c==8)c=7; else if(c==9)c=0xf8; p=(uint1*)A(0x662cd8)+4**(uint1*)(A(0x663388)+(c&255)); o[0]=p[2]/255.f;o[1]=p[1]/255.f;o[2]=p[0]/255.f; }
-#define NT 200
+extern int dlx_gs_side;
+#define NT 600
 static struct { int4 *t,bits,w,h; uint4 sum; int4 x,y; } tab[NT]; static int nt,shx,shy,shh; static uint1 *pad; static int full;
 void dlx_rec_colors(void){ if(full)full=nt=shx=shy=shh=0; static uint4 was[256],now[256]; int i,n=0; for(i=0;i<256;i++){ uint1 *p=(uint1*)A(0x662cd8)+4*i; now[i]=0xff000000|p[2]<<16|p[1]<<8|p[0]; if(now[i]!=was[i]){was[i]=now[i];n=1;} } if(n)dlx_gs_palette(now); }
 /* ---- fur textures: all in one big one ---- */
@@ -25,7 +26,7 @@ static int texture(int4 *t)
   int4 b[4],*r=(int4*)((T1)VT(t,0xc))(t,(int4)b),w=r[2]-r[0],h=r[3]-r[1],bits=((T0)VT(t,4))(t),st=((T0)VT(t,0x10))(t),i; uint4 sum=2166136261u; if(!bits||w<4||h<4||w>1000||h>1000)return -1;
   for(i=0;i<160;i++)sum=(sum^((uint1*)bits)[(uint4)(i*2654435761u)%(uint4)(st*h)])*16777619u;
   for(i=0;i<nt;i++)if(tab[i].sum==sum&&tab[i].w==w&&tab[i].h==h)return i;               /* the same fur is there once, for all the petz */
-  if(full)return -1; if(shx+w+2>2048){shx=0;shy+=shh;shh=0;} if(nt==NT||shy+h+2>2048){full=1;return -1;}  /* no room: plain for one picture, then it starts again */
+  if(full)return -1; if(shx+w+2>dlx_gs_side){shx=0;shy+=shh;shh=0;} if(nt==NT||shy+h+2>dlx_gs_side){ extern void __cdecl dlx_note(const char*,int4); if(!full)dlx_note("no room for fur",nt); full=1;return -1;}  /* no room: plain for one picture, then it starts again */
   i=nt++; tab[i].x=shx+1;tab[i].y=shy+1; shx+=w+2; if(h+2>shh)shh=h+2;
   tab[i].t=t;tab[i].bits=bits;tab[i].w=w;tab[i].h=h;tab[i].sum=sum;
   if(!pad)pad=(uint1*)sub_463ff0(1002*1002); for(int y=-1;y<=h;y++)for(int x=-1;x<=w;x++)pad[(y+1)*(w+2)+x+1]=((uint1*)bits)[(y<0?h-1:y==h?0:y)*st+(x<0?w-1:x==w?0:x)];
@@ -69,3 +70,17 @@ void dlx_rec_line(int4 *a)
 }
 void dlx_rec_whisker(int4 *a)
 { float v[24]={0}; rgb(a[5],v+4); rgb(a[5],v+8); rgb(a[5],v+20); v[11]=far_; v[23]=1; bar((a[1]-ox)/K+ox-.5f+gx,(a[2]-oy)/K+oy-.5f+gy,(a[3]-ox)/K+ox-.5f+gx,(a[4]-oy)/K+oy-.5f+gy,.9f,.55f,v,0); }
+/* ---- the green line around petz that will be in the photo: the same balls and lines once more behind the pet, bigger and all in one color ---- */
+int4 dlx_outline; extern bool __thiscall XDrawPort__XFillCircleEx(int4*,int4*); extern void __thiscall XDrawPort__XDrawLine_4684a0(int4*,int4*);
+#define OUTW 4
+#define OUTC 0x21
+static uint1 *greenat(void){ return (uint1*)A(0x662cd8)+4**(uint1*)(A(0x663388)+OUTC); }
+int4 dlx_outline_circle(int4 *port,int4 *a)
+{
+  int4 b[24],i,g=OUTW*(dlx_rec?dlx_rec:1),r; if(a[0xf]||a[7]==-3||a[7]==-4||a[10]-a[8]<2)return 1; for(i=0;i<24;i++)b[i]=i<16?a[i]:0;
+  b[0]=0;b[1]=b[2]=OUTC;b[3]=0;b[4]=0;b[7]=-1;b[8]-=g;b[9]-=g;b[10]+=g;b[11]+=g; dlx_outline=0; r=dlx_rec?dlx_rec_circle(port,b):XDrawPort__XFillCircleEx(port,b); dlx_outline=1; return r;
+}
+void dlx_outline_line(int4 *port,int4 *a)
+{ int4 b[24],i,g=OUTW*2*(dlx_rec?dlx_rec:1); for(i=0;i<24;i++)b[i]=i<16?a[i]:0; b[0]=0;b[1]=b[2]=b[0xd]=OUTC;b[3]=0;b[4]=0;b[0xb]+=g;b[0xc]+=g; dlx_outline=0; if(dlx_rec)dlx_rec_line(b); else XDrawPort__XDrawLine_4684a0(port,b); dlx_outline=1; }
+/* on: the color of one number becomes green for this moment */
+void dlx_outline_on(int4 on){ static uint1 was[4]; uint1 *p=greenat(); int4 i; if(on){ for(i=0;i<4;i++)was[i]=p[i]; p[0]=0x40;p[1]=0xf0;p[2]=0x30; } else for(i=0;i<4;i++)p[i]=was[i]; dlx_outline=on; }

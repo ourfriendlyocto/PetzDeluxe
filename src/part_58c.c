@@ -464,7 +464,7 @@ int4 __thiscall sub_58c420(int4 *this, int4 a1)
   
   Petz5Filmstrip__Reset((int4 *)this[0xf09],false);
   Petz5Filmstrip__PushGroup_4351a0((int4 *)this[0xf09],*(char **)(a1 * 4 + A(0x657104)));
-  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,*(char **)(a1 * 4 + A(0x657104)));
+  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,*(char **)(a1 * 4 + A(0x657104))); { extern void __cdecl dlx_knight(int4*,int4); dlx_knight((int4*)aiStack_10,0); }   /* DELUXE */
   ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*this + 0x2c))))((int4)(this),(int4)((int4)aiStack_10));
   iVar1 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*this + 0x1f8))))((int4)(this));
   return iVar1;
@@ -765,7 +765,7 @@ int4 __thiscall sub_58cb10(int4 *this)
   
   Petz5Filmstrip__Reset((int4 *)this[0xf09],false);
   Petz5Filmstrip__PushGroup_4351a0((int4 *)this[0xf09],pcRam006572b0);
-  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,pcRam006572b0);
+  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,pcRam006572b0); { extern void __cdecl dlx_knight(int4*,int4); dlx_knight((int4*)aiStack_10,1); }   /* DELUXE */
   ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*this + 0x2c))))((int4)(this),(int4)((int4)aiStack_10));
   iVar1 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*this + 0x1f8))))((int4)(this));
   return iVar1;
@@ -1233,7 +1233,7 @@ int4 __thiscall sub_58c7d0(int4 *this)
   
   Petz5Filmstrip__Reset((int4 *)this[0xf09],false);
   Petz5Filmstrip__PushGroup_4351a0((int4 *)this[0xf09],pcRam006572ac);
-  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,pcRam006572ac);
+  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,pcRam006572ac); { extern void __cdecl dlx_knight(int4*,int4); dlx_knight((int4*)aiStack_10,1); }   /* DELUXE */
   ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*this + 0x2c))))((int4)(this),(int4)((int4)aiStack_10));
   iVar1 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*this + 0x1f8))))((int4)(this));
   return iVar1;
@@ -1576,7 +1576,7 @@ int4 __thiscall sub_58ce90(int4 *this)
   
   Petz5Filmstrip__Reset((int4 *)this[0xf09],false);
   Petz5Filmstrip__PushGroup_4351a0((int4 *)this[0xf09],pcRam006572a8);
-  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,pcRam006572a8);
+  Petz5Filmstrip__GetBounds_4391e0((int4 *)this[0xf09],aiStack_10,pcRam006572a8); { extern void __cdecl dlx_knight(int4*,int4); dlx_knight((int4*)aiStack_10,1); }   /* DELUXE */
   ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*this + 0x2c))))((int4)(this),(int4)((int4)aiStack_10));
   iVar1 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*this + 0x1f8))))((int4)(this));
   return iVar1;

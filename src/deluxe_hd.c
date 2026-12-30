@@ -58,6 +58,7 @@ static void fields(const uint1 *bits,uint4 lo,uint4 hi,uint4 h)
    the other is the light; what is not only light (stars, what the window shows) comes from a second picture, field by field. */
 static int4 relight(const uint1 *bits,uint4 lo,uint4 hi,uint4 h)
 {
+  { extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 q[2]={(int4)hp,(int4)bits}; uint4 ok=0; if(dlx_native(7,q,0,0,&ok)&&ok){ fields(0,lo,hi,h); return 1; } }
   int4 n=W0*H0*3,x,y,c; uint2 *d=(uint2*)sub_463ff0(n*2),*g=(uint2*)sub_463ff0(n*2),*t=(uint2*)sub_463ff0(n*2); if(!d||!g||!t)return 0;
   for(y=0;y<H0;y++){ const uint4 *p=hp+y*2*W0*2; const uint1 *b=bits+(H0-1-y)*W0*3; uint2 *o=d+y*W0*3,*q=g+y*W0*3; for(x=0;x<W0;x++,p+=2,b+=3,o+=3,q+=3)for(c=0;c<3;c++){ int4 s=c*8; o[c]=((p[0]>>s&255)+(p[1]>>s&255)+(p[W0*2]>>s&255)+(p[W0*2+1]>>s&255)+16)*4; q[c]=(b[c]+4)*16; } }
   soft(d,t); soft(g,t); for(x=0;x<n;x++){ uint4 v=((uint4)g[x]<<12)/(d[x]?d[x]:1); g[x]=v>65535?65535:v; } PetzDelete(d); PetzDelete(t);

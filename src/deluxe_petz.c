@@ -24,7 +24,7 @@ extern int4 dlx_w,dlx_h; extern int4 __cdecl dlx_on(void); extern int4 __cdecl X
 extern int4 __cdecl dlx_dib(int4 w,int4 h,uint4 **px); extern void __cdecl dlx_flushgdi(void); extern void __cdecl dlx_mark(int4 x0,int4 y0,int4 x1,int4 y1);
 int4 dlx_names;                                                       /* setting: names above the heads */
 
-static int4 *thecase(void){int4 l[4],*p=(int4*)Get_g_Case(l),*c=(int4*)p[3]; if((int4*)l[1]!=l){((int4*)l[1])[2]=l[2];*(int4*)(l[2]+4)=l[1];} return c;}
+static int4 *thecase(void){ return *(int4**)A(0x66ab54); }
 static int4 petid(int4 *p){return *(int2*)((char*)p+0x3694);}
 int4 *dlx_out_pet(int4 i){return i>=0&&i<NOUT?OUT(i):0;}
 /* DELUXE: both scratching posts derive from Sprite_Post. The number
@@ -260,4 +260,11 @@ int4 __cdecl dlx_prize(int4 list,int4 n,int4 r)
   static const char *MORE[]={"Wicker Basket","Beef Treat Box","Blue Dog Food Bowl"}; int4 k=r%(n+3); char *s;
   if(k>=n)return (int4)MORE[k-n]; s=*(char**)(list+k*4);
   if(s[0]=='Y'&&s[7]=='F'&&s[17]=='c')return (int4)"Yellow Flying Disk"; return (int4)s;
+}
+
+/* the case is moved: a pet that was on it (also one that had just come out of the door) stays behind and drops to the floor; toyz on the shelves go along */
+void __cdecl dlx_off_case(int4 *ledge,int4 *r)
+{
+  int4 i,k; if(ledge[3]==r[0]&&ledge[4]==r[1]&&ledge[5]==r[2]&&ledge[6]==r[3])return;
+  for(i=0;i<NOUT;i++){ int4 *p=OUT(i),id; if(!p||p[0xd9f]!=(int4)ledge||(id=*(int2*)((char*)p+0x3694))<3000||id>3999)continue; for(k=0xd9f;k<=0xda3;k++)p[k]=0; p[0xef4]=p[0xef5]=0; p[0xf04]=0; *(float8*)(p+0xef6)=*(float8*)A(0x66a078)*.5; }
 }
