@@ -9,6 +9,7 @@ void __cdecl dlx_snd_kind(int4 *xs,int4 kind)                        /* 0 toyz, 
 { int4 b=xs[10],i; if(!b)return; for(i=0;i<NK;i++)if(tab[i].box==b){tab[i].kind=kind;return;} if(!kind)return; tab[at].box=b;tab[at].kind=kind; at=(at+1)%NK; }
 int4 __cdecl dlx_snd_vol(int4 v,int4 box)
 { static const int2 DB[11]={-10000,-2000,-1398,-1046,-796,-602,-444,-310,-194,-92,0}; int4 i,k=0; load(); for(i=0;i<NK;i++)if(tab[i].box==box){k=tab[i].kind;break;} v+=DB[vol[k]]; return v<-10000?-10000:v>0?0:v; }
+int4 __cdecl dlx_snd_scene(int4 v){ static const int2 DB[11]={-10000,-2000,-1398,-1046,-796,-602,-444,-310,-194,-92,0}; load(); return v+DB[vol[2]]; }
 int4 __cdecl dlx_snd_get(int4 k){ load(); return vol[k]; }
 void __cdecl dlx_snd_set(int4 a,int4 b,int4 c)
 {

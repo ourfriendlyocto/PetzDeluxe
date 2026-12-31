@@ -42,20 +42,21 @@ static void whole(const float *c,int4 how){ float q[8]={0,0,(float)dlx_w,0,0,(fl
 /* a fire is never still: slow and quick unrest, another for each n */
 static float fire(int4 n){ float t=now+n*7.31f; return .86f+.07f*wave(t*1.13f)+.05f*wave(t*2.71f+.4f)+.04f*wave(t*4.3f+.1f*wave(t*.7f)); }
 static void hour(int4 *h,int4 *m){ int2 t[8]; ((F1)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"GetLocalTime"))((int4)t); *h=t[4];*m=t[5]; }
+/* night in the world, wherever it is */
+int4 __cdecl dlx_is_night(void){ extern int4 __cdecl dlx_world_night(void); int4 h,m,mode=*(int4*)(Get_ShlGlobals()+0x4fc); if(mode!=2)return mode==3||mode==1&&dlx_world_night(); hour(&h,&m); return h<6||h>17; }
 /* once for every frame, before the things: which room, what time */
 extern void __cdecl dlx_hd_sky(int4); extern int4 __cdecl dlx_hd_wanted(void);
 int4 __cdecl dlx_light_begin(float gx,float gy)
 {
   float c[3]; int4 h,m,mode,out; uint4 t; on=0; nl=0; if(!dlx_light_wanted()||!made&&!(made=paint())){ dlx_hd_sky(0); return 0; }
   t=((F0)IAT(0x5a71f4))(); now=(t%3600000u)/1000.f; GX=gx;GY=gy; on=1; kind=dlx_room_light(dlx_scene_hash,512,500,c,&day); amb[0]=amb[1]=amb[2]=1; flash=0;
-  mode=*(int4*)(Get_ShlGlobals()+0x4fc); hour(&h,&m); if(dlx_pond_open==1||dlx_pond_open==2)day=dlx_pond_open; night=day<4&&dlx_pond_open?mode==3||mode==2&&(h<6||h>17):kind==1||day==H_FANTASYCASTLEN;
+  mode=*(int4*)(Get_ShlGlobals()+0x4fc); hour(&h,&m); if(dlx_pond_open==1||dlx_pond_open==2)day=dlx_pond_open; { extern int4 __cdecl dlx_world_minute(void); int4 t=dlx_world_minute(); if(t>=0){h=t/60;m=t%60;} } night=day<4&&dlx_pond_open?mode==3||(mode==1||mode==2)&&(h<6||h>17):kind==1||day==H_FANTASYCASTLEN;
   out=day==1||day==2||day==H_BACKYARD||day==H_BEACH||day==H_SOUTHSEAS||day==H_ADOPTIONCENTER||day==H_SNOWSCENE||day==H_WILDWEST;
   if(day==1||day==2)dlx_hd_sky(!night?0:dlx_pond_sky<2?1:2);
   if(day==1||day==2){ int4 k=dlx_pond_sky; if(night)set(amb,.40f,.47f,.76f,1); if(k==3||k==4||k==2)set(amb,amb[0]*.84f,amb[1]*.87f,amb[2]*.92f,1); if(k==5)set(amb,amb[0]*.66f,amb[1]*.70f,amb[2]*.80f,1); }
   if(out&&day!=1&&day!=2){ extern int4 __cdecl dlx_falls(void); int4 k=dlx_falls(); if(k==3)set(amb,.90f,.93f,.97f,1); if(k==5)set(amb,.74f,.78f,.87f,1); }
-  if(out&&!night&&kind==0&&mode==2){ float a=h*60+m,k=ramp(a,960,1065)+1-ramp(a,365,450); if(k>0)set(amb,amb[0],amb[1]*(1-.13f*k),amb[2]*(1-.30f*k),1); }     /* the sun is low: before 7:30, after 16:00 */
-  if(dlx_pond_sky==5&&(out||day==H_FAMILYROOM||day==H_KITCHEN||day==H_SALON||day==H_NURSERY)){ static uint4 at; static int4 gap=9000; uint4 e=t-at; if(!at||e>(uint4)gap+60000){at=t;e=0;gap=5000;} if(e>(uint4)gap){at=t;e=0;gap=11000+t%17000;}   /* one soft flash now and then, never two in a row */
-    if(e<900)flash=(e<110?e/110.f:1-ramp(e/1000.f,.11f,.9f))*(out?.50f:.22f); }
+  if(out&&!night&&kind==0&&(mode==1||mode==2)){ float a=h*60+m,k=ramp(a,960,1065)+1-ramp(a,365,450); if(k>0)set(amb,amb[0],amb[1]*(1-.13f*k),amb[2]*(1-.30f*k),1); }     /* the sun is low: before 7:30, after 16:00 */
+  { extern float __cdecl dlx_flash(void); flash=dlx_flash()*(out?.95f:day==H_FAMILYROOM||day==H_KITCHEN||day==H_SALON||day==H_NURSERY||day==H_ASIANTEMPLE||day==H_HAUNTEDMANSION?.38f:.12f); }      /* lightning (deluxe_world.c) */
   return 1;
 }
 static float h2(const int4 *r){ return (r[3]-r[1])*.2f; }

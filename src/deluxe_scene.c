@@ -167,7 +167,7 @@ static void clockFish(void){
   typedef int4(__stdcall *Two)(int4,int4);
   static One local;
   if(!local)local=(One)((Two)(*(int4*)A(0x5a7114)))(((One)(*(int4*)A(0x5a70d8)))((int4)"kernel32.dll"),(int4)"GetLocalTime");
-  if(local){uint2 time[8];local((int4)time);fish_month=time[1];fish_hour=time[4];}
+  if(local){uint2 time[8];local((int4)time);fish_month=time[1];fish_hour=time[4]; { extern int4 __cdecl dlx_world_minute(void); int4 m=dlx_world_minute(); if(m>=0)fish_hour=m/60; } }
 }
 extern void __thiscall PetSprite__LocomoteToPoint2(int4*,int4,int4);
 int4 dlx_pond_open,dlx_pond_sky=SUN;
@@ -238,7 +238,7 @@ void dlx_fish_icon(uint4 *dst,int stride,int id,int x,int y,int w,int h){
 /* DELUXE: water starts below the lawn. Samples are in the full-width
    background's pixels. At 4:3 the visible slice starts at column 448. */
 
-#define SHALLOW 56                                                     /* the Beach: so far petz wade, behind it they swim */
+#define SHALLOW 86                                                     /* the Beach: so far petz wade, behind it they swim */
 static int shore(int x){
   if(dlx_pond_open==RIVER){
     static const int2 upper[]={

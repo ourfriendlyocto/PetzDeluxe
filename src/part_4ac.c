@@ -564,7 +564,7 @@ int4 __thiscall sub_4ace60(int4 *this)
   iVar1 = Get_ShlGlobals();
   iVar1 = *(int4 *)(iVar1 + 0x4fc);
   if (iVar1 == 1) {
-    *(xunknown1 *)(this + 5) = 0;
+    { extern int4 __cdecl dlx_world_night(void); *(xunknown1 *)(this + 5) = dlx_world_night()!=0; }   /* DELUXE: one clock for the whole world */
     this[4] = 2;
   }
   else {
@@ -625,6 +625,7 @@ int4 __thiscall sub_4acf50(int4 *this)
 
 
   
+  { extern int4 __cdecl dlx_world_night(void); if(*(int4*)(Get_ShlGlobals()+0x4fc)==1){ this[4]=2; *(xunknown1 *)(this + 5) = dlx_world_night()!=0; return 0; } }   /* DELUXE */
   iVar2 = Get_ShlGlobals();
   pcVar1 = pcRam005a7194;
   if (*(int4 *)(iVar2 + 0x4fc) == 0) {

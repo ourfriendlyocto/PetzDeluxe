@@ -14,7 +14,7 @@ static long now(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); ret
 void plat_log(const char *f,...){ char b[1200]; va_list a; va_start(a,f); vsnprintf(b,sizeof b,f,a); va_end(a); __android_log_write(ANDROID_LOG_INFO,"PetzDeluxe",b); if(lf){ fprintf(lf,"%s\n",b); fflush(lf); } }
 /* the finished picture is handed over; another thread brings it to the screen, with the weather over it.  So the game never waits for the
    screen, and rain falls smoothly even while the game itself is busy. */
-extern int sky_on(void); extern void sky_paint(uint32_t*,int,int,int,unsigned,int);
+extern int sky_on(void),sky_moves(void); extern void sky_paint(uint32_t*,int,int,int,unsigned,int);
 static pthread_mutex_t mp=PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t cw=PTHREAD_COND_INITIALIZER; typedef struct { uint32_t *px; int w,h,room; } Pic; static Pic back_,pend_,front_; static int fresh,again,shower;
 static void swapp(Pic *a,Pic *b){ Pic t=*a; *a=*b; *b=t; }
 static void show(ANativeWindow *z)
@@ -22,7 +22,7 @@ static void show(ANativeWindow *z)
   for(y=0;y<p->h&&y<b.height;y++){ uint32_t *d=(uint32_t*)b.bits+(size_t)y*b.stride,*s=p->px+(size_t)y*p->w; int n=p->w<b.width?p->w:b.width; for(x=0;x<n;x++){ uint32_t v=s[x]; d[x]=(v&0xff00ff00)|(v>>16&255)|(v&255)<<16; } }
   if(wet)sky_paint((uint32_t*)b.bits,b.stride,p->w<b.width?p->w:b.width,p->h<b.height?p->h:b.height,(unsigned)now(),1); ANativeWindow_unlockAndPost(z); }
 static void *shows(void *u)
-{ for(;;){ ANativeWindow *z; pthread_mutex_lock(&mw); while(!fresh&&!again){ if(win&&front_.px&&!paused&&sky_on()){ struct timespec t; clock_gettime(CLOCK_REALTIME,&t); t.tv_nsec+=12000000; if(t.tv_nsec>999999999){ t.tv_nsec-=1000000000; t.tv_sec++; } if(pthread_cond_timedwait(&cw,&mw,&t))break; } else pthread_cond_wait(&cw,&mw); }
+{ for(;;){ ANativeWindow *z; pthread_mutex_lock(&mw); while(!fresh&&!again){ if(win&&front_.px&&!paused&&sky_moves()){ struct timespec t; clock_gettime(CLOCK_REALTIME,&t); t.tv_nsec+=12000000; if(t.tv_nsec>999999999){ t.tv_nsec-=1000000000; t.tv_sec++; } if(pthread_cond_timedwait(&cw,&mw,&t))break; } else pthread_cond_wait(&cw,&mw); }
     if(fresh)swapp(&pend_,&front_); fresh=again=0; pthread_mutex_unlock(&mw); pthread_mutex_lock(&mp); z=win; if(z)show(z); pthread_mutex_unlock(&mp); if(!z&&!fresh){ struct timespec t={0,8000000}; nanosleep(&t,0); } } return 0; }
 void plat_present(uint32_t *px,int w,int h)
 { pthread_t t; if(back_.room<w*h){ free(back_.px); back_.px=malloc((size_t)w*h*4); back_.room=back_.px?w*h:0; if(!back_.px)return; } back_.w=w;back_.h=h; memcpy(back_.px,px,(size_t)w*h*4);

@@ -16,7 +16,7 @@ static void prepare(void){
   for(i=0;i<65536;i++){ int v=(f[i]/15-128)*19/10+128; N[i]=v<0?0:v>255?255:v; }
 }
 /* where the sand ends on average; x = 0..1919 */
-int4 dlx_sea_edge(int4 x){ int c=(x-960)/8; return 574+c*c/620; }     /* from here on it is wet; for SHALLOW dots petz can still walk (deluxe_scene.c shore) */
+int4 dlx_sea_edge(int4 x){ int c=(x-960)/8; return 546+c*c/620; }     /* from here on it is wet; for SHALLOW dots petz can still walk (deluxe_scene.c shore) */
 static int mixc(int a,int b,int n){return a+(b-a)*n/256;}
 int4 dlx_sea_new;
 void __cdecl dlx_sea(uint1 *out,const uint1 *land,int4 t,int4 light,int4 from,int4 to)
@@ -48,7 +48,7 @@ void __cdecl dlx_sea(uint1 *out,const uint1 *land,int4 t,int4 light,int4 from,in
           else if(p<34){ int f=(34-p)*4*(d>210?120:256)/256; R=mixc(R,6,f*3/4);G=mixc(G,64,f*3/4);B=mixc(B,120,f*3/4); }
           else if(p>72){ int f=(p-72)*5; R=mixc(R,150,f);G=mixc(G,222,f);B=mixc(B,226,f); }
           if(p>=9&&p<30&&n1>186-(int)(p<18)*24){ int f=170*q/256*(30-p)/21; R=mixc(R,236,f);G=mixc(G,247,f);B=mixc(B,248,f); } }
-        a=64+d0*2; if(a>256)a=256;                          /* the sand shines through where it is shallow */ R=mixc(r,R,a);G=mixc(g,G,a);B=mixc(b,B,a);
+        a=56+d0*3/2; if(a>256)a=256;                          /* the sand shines through where it is shallow */ R=mixc(r,R,a);G=mixc(g,G,a);B=mixc(b,B,a);
         { int rim=4+N[((t/3)&255)*256+((x*2)&255)]/26; if(d<rim){ int f=d<2?190:250; R=mixc(R,250,f);G=mixc(G,252,f);B=mixc(B,250,f); }
           else if(d<30&&n1>150+d*2){ R=mixc(R,240,170);G=mixc(G,248,170);B=mixc(B,248,170); } }          /* lace behind the rim */
         r=R*light/256;g=G*light/256;b=B*light/256;

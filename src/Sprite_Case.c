@@ -1131,6 +1131,13 @@ bool __thiscall Sprite_Case__MoveAlpoInside(int4 *this, int4 *a1, int4 *a2)
   uint1 *puVar9;
   bool bVar10;
   
+  { extern int4 __cdecl dlx_brush_home(int4*,int4*); int4 k = dlx_brush_home(a1,a2);   /* DELUXE: the paint brush goes into its can, or away when the can is put away */
+    if (k == 1) return true;
+    if (k == 2) {
+      ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*a1 + 0x6c))))((int4)(a1),(int4)(1));
+      if (a2 != (int4 *)0x0) ((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(*a1 + 0x2a8))))((int4)(a1),(int4)(1),(int4)(-1));
+      return true;
+    } }
   if (((*(uint1 *)(a1 + 0xe6a) & 2) == 0) ||
      (iVar4 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*a1 + 0x20))))((int4)(a1)), (char)iVar4 == '\0')) {
     return false;

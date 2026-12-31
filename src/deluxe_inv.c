@@ -252,6 +252,7 @@ void __cdecl dlx_unlock(char *name,char *file,int4 sub){
   dst[n]=0;
 }
 static void awardBox(int4,int4,int4,int4,int4); static void fishBox(int4,int4,int4,int4,int4,int4);
+extern int4 __cdecl dlx_award_faces(int4,int4,int4,int4,int4,int4);
 static int4 unlock_tick(void){
   if(!noticeCount)return 0;
   int kind=noticeKind[noticeStart];
@@ -259,15 +260,14 @@ static int4 unlock_tick(void){
     if(tip!=-2)tipoff(); else dlx_layer_clear(tiprect);
     fonts();
     int dc=dlx_layer(),w=260,h=54,x,y=16,o; if(!dc)return 0;
-    if(kind){ int4 q[4]={0,0,0,0}; o=((F2)IAT(0x5a7068))(dc,bold); ((F5)IAT(0x5a75f0))(dc,(int4)notices[noticeStart],-1,(int4)q,0xc20); ((F2)IAT(0x5a7068))(dc,o); w=q[2]+(kind==3?84:kind>3?64+(noticeAward[noticeStart]>=0?72:0)+16:44); if(kind<3&&dlx_face_name(notices[noticeStart],0)){ dlx_face(dlx_face_name(notices[noticeStart],0),1); w+=30; } if(w<(kind>=3?240:180))w=kind>=3?240:180; if(w>dlx_w-160)w=dlx_w-160; h=kind>=3?58:38; }
+    if(kind){ int4 q[4]={0,0,0,0}; o=((F2)IAT(0x5a7068))(dc,bold); ((F5)IAT(0x5a75f0))(dc,(int4)notices[noticeStart],-1,(int4)q,0xc20); ((F2)IAT(0x5a7068))(dc,o); w=q[2]+(kind==3?84+(dlx_award_faces(noticeAward[noticeStart],0,0,0,0,4)?10+28*dlx_award_faces(noticeAward[noticeStart],0,0,0,0,4):0):kind>3?64+(noticeAward[noticeStart]>=0?72:0)+16:44); if(kind<3&&dlx_face_name(notices[noticeStart],0)){ dlx_face(dlx_face_name(notices[noticeStart],0),1); w+=30; } if(w<(kind>=3?240:180))w=kind>=3?240:180; if(w>dlx_w-160)w=dlx_w-160; h=kind>=3?58:38; }
     x=(dlx_w-w)/2; if(x<0)return 0;
     dlx_frame(dc,x,y,w,h);
     if(kind==3){ o=((F2)IAT(0x5a7068))(dc,small); awardBox(dc,x,y,w,h); }
     if(kind>3){ o=((F2)IAT(0x5a7068))(dc,small); fishBox(dc,x,y,w,h,kind==5); }
-    if(kind==1){dlx_box(dc,x+5,y+5,x+w-5,y+h-5,dlx_line);dlx_box(dc,x+6,y+6,x+w-6,y+h-6,dlx_mix(dlx_blue,0,110));}
-    if(!kind){dlx_box(dc,x+5,y+5,x+w-5,y+h-5,0x175939);dlx_box(dc,x+6,y+6,x+w-6,y+7,0x93f6ac);}   /* a catch keeps the plain blue */
-    o=((F2)IAT(0x5a7068))(dc,small);
-    if(!kind)text(dc,"ITEM UNLOCKED",x+10,y+8,x+w-10,y+24,0x25,0xb6ffc2);
+    if(kind<2){dlx_box(dc,x+5,y+5,x+w-5,y+h-5,dlx_line);dlx_box(dc,x+6,y+6,x+w-6,y+h-6,dlx_mix(dlx_blue,0,110));}
+        o=((F2)IAT(0x5a7068))(dc,small);
+    if(!kind)text(dc,"ITEM UNLOCKED",x+10,y+8,x+w-10,y+24,0x25,dlx_mix(dlx_blue,0xffffff,180));
     ((F2)IAT(0x5a7068))(dc,bold);
     { int4 id=kind==1?dlx_face_name(notices[noticeStart],0):0,z[4]={0,0,0,0},at; if(id){ ((F5)IAT(0x5a75f0))(dc,(int4)notices[noticeStart],-1,(int4)z,0xc20); at=x+(w-z[2]-30)/2; if(dlx_face_dc(dc,at,y+6,26,id)){ text(dc,notices[noticeStart],at+30,y+6,x+w-6,y+h-6,0x8024,0xffffff); kind=2; } } }
     if(kind<2)text(dc,notices[noticeStart],x+9,kind?y+6:y+23,x+w-9,kind?y+h-6:y+46,0x8025,0xffffff);
@@ -455,6 +455,13 @@ int4 __cdecl dlx_mount_home(int4 *t){
   int id=dlx_mount_id(t); if(id<0)return 0;
   readFish(); if(!pond_move(&book,id,2)&&fishKnown0(id))book.species[id].kept++; saveFish(); *(char*)(t+0xf1e)=0;
   return 1;
+}
+/* the paint brush was let go over the case: 0 it is no brush, 1 back in the can that stands here, 2 the can is in the case already: away with it */
+int4 __cdecl dlx_brush_home(int4 *t,int4 *a2){
+  int4 i,n=*(int4*)A(0x66a860),*c; if(!RTDynamicCast(t,0,A(0x63bf48),A(0x646470),0))return 0;
+  for(i=0;i<n;i++){ c=(*(int4***)A(0x66a85c))[i]; if(!c||*(int2*)((char*)c+0x3694)<0||c[0xed9]!=*(int4*)A(0x66a820)||!RTDynamicCast(c,0,A(0x63bf48),A(0x646508),0))continue;
+    if(!(((int4(__thiscall*)(int4*))(*(int4*)(*c+0x1a8)))(c)&255))continue; if(((int4(__thiscall*)(int4*,int4*,int4*))(*(int4*)(c[0xd0c]+0x14)))(c+0xd0c,t,a2)&255)return 1; }
+  return 2;
 }
 static int readyMount;
 static void loadMounts(void){                                         /* the boards of build 24-28 go back to the fish */
@@ -849,6 +856,7 @@ static void awardBox(int4 dc,int4 x,int4 y,int4 w,int4 h)              /* gold l
   static uint4 *mp; static int4 md; int4 i,k=noticeStart; uint4 back=dlx_mix(dlx_blue,0,110); if(!md)md=dlx_dib(40,40,&mp); dlx_box(dc,x+5,y+5,x+w-5,y+h-5,0xf2c030);dlx_box(dc,x+6,y+6,x+w-6,y+h-6,back);
   if(md){ dlx_flushgdi(); for(i=0;i<1600;i++)mp[i]=back; dlx_award_medal(noticeAward[k],mp,40,0,0,1); ((int4(__stdcall*)(int4,int4,int4,int4,int4,int4,int4,int4,int4))IAT(0x5a70b0))(dc,x+12,y+(h-40)/2,40,40,md,0,0,0xcc0020); }
   ((F2)IAT(0x5a7068))(dc,small); text(dc,"ACHIEVEMENT UNLOCKED",x+60,y+10,x+w-12,y+26,0x24,0xffe27a); ((F2)IAT(0x5a7068))(dc,bold); text(dc,notices[k],x+60,y+26,x+w-12,y+46,0x8024,0xffffff);
+  dlx_award_faces(noticeAward[k],dc,x+w-10,y+(h-26)/2,26,4);
 }
 static void fishBox(int4 dc,int4 x,int4 y,int4 w,int4 h,int4 fresh)     /* the same box: head of the pet, picture of the catch, who found what */
 {

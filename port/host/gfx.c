@@ -77,6 +77,7 @@ static void overlay(uint8_t *g,uint32_t *q)
       al=65280-c[3]; if(al<0)al=0; al=al*256/65280; { uint32_t over=(uint32_t)(255-(al>255?255:al))<<24; if(over<(o[x]&0xff000000u))over=o[x]&0xff000000u; uint32_t b=o[x]; int R=(c[2]+(int)(b>>16&255)*al)>>8,G=(c[1]+(int)(b>>8&255)*al)>>8,B=(c[0]+(int)(b&255)*al)>>8; o[x]=over|(R>255?255:R)<<16|(G>255?255:G)<<8|(B>255?255:B); } } } }
 extern int plat_ask(int what);
 #include "sky.h"
+#include "../../src/deluxe_thunder.h"
 /* the same turning of points as in src/XBallz.c; sn, cs = the game's tables */
 static void rot4(int32_t *a,int y,int z,int x,int x2,const int32_t *sn,const int32_t *cs)
 { int32_t s,c,u; if(y){ u=a[0];c=cs[y];s=sn[y]; a[0]=(s*a[2]+u*c)>>8; a[2]=(a[2]*c-u*s)>>8; } if(z){ c=cs[z];s=sn[z];u=a[0]; a[0]=(s*a[1]+c*u)>>8; a[1]=(a[1]*c-s*u)>>8; }
@@ -139,6 +140,7 @@ uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
     for(k=0;k<q[3];k++){ int u; uint32_t w=0x6f9f9c,c=o[k]; if(j<top[k]||j>end[k])continue; u=at+(int)k; u=u<0?0:u>1919?1919:u; if(b)w=b[u*3]|b[u*3+1]<<8|b[u*3+2]<<16; o[k]=(((w&0xff00ff)*a+(c&0xff00ff)*(256-a))>>8&0xff00ff)|(((w&0xff00)*a+(c&0xff00)*(256-a))>>8&0xff00)|0xff000000u; } return 1; }
   if(what==32){ uint32_t *q=(uint32_t*)p,x,y; for(y=0;y<q[5];y++){ const uint32_t *s=(uint32_t*)(g+q[2])+y*q[3]; uint32_t *o=(uint32_t*)(g+q[0])+y*q[1]; for(x=0;x<q[4];x++)if(s[x])o[x]=s[x]|0xff000000u; } return 1; }
   if(what==34){ uint32_t *q=(uint32_t*)p; int x,y; for(y=q[3];y<(int)q[5];y++){ uint32_t *o=(uint32_t*)(g+q[0])+(size_t)y*q[1]; for(x=q[2];x<(int)q[4];x++)o[x]&=0xffffff; } return 1; }      /* nothing lies over the weather here (so far) */
+  if(what==35){ sndmake(n,(short*)p); return 1; }
   if(what==33){ sky_set((uint32_t*)p); return 1; }
   if(what==29){ uint32_t *q=(uint32_t*)p,k=q[6],x,y,W=q[4],H=q[5]; int st=(int)q[1]; uint8_t *d=g+q[0]; const uint32_t *s=(uint32_t*)(g+q[2]);      /* onto a 24 bit picture, last row first: dots but the key color; without dots: filled with it */
     for(y=0;y<H;y++,d-=st){ if(!q[2])for(x=0;x<W;x++){ d[x*3]=k;d[x*3+1]=k>>8;d[x*3+2]=k>>16; } else { for(x=0;x<W;x++){ uint32_t c=s[x]&0xffffff; if(c!=k){ d[x*3]=c;d[x*3+1]=c>>8;d[x*3+2]=c>>16; } } s+=q[3]; } } return 1; }

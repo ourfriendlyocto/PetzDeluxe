@@ -848,6 +848,7 @@ int4 __thiscall sub_4f1b80(int4 *this)
 
 
   
+  { extern int4 __cdecl dlx_on(void); if(dlx_on())return in_EAX; }   /* DELUXE: deluxe_weather.c starts and ends it */
   if ((this[1] == 0) && (*this == 0)) {
     return in_EAX;
   }

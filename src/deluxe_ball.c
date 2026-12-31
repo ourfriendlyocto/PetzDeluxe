@@ -64,6 +64,12 @@ static void keep_in_reach(int4 *p,int4 bottom){
   int dx=r[0]<5?5-r[0]:r[2]>right-5?right-5-r[2]:0,dy=r[3]>limit?limit-r[3]:0;
   if(dx||dy){ int4 q[4]={r[0]+dx,r[1]+dy,r[2]+dx,r[3]+dy}; ((void(__thiscall*)(int4*,int4*))(*(int4*)(*t+0x2c)))(t,q); }
 }
+/* in a room: what lies half under the lower edge (or the side) comes back up to where a hand can take it */
+static void raise(int4 *p){
+  extern int4 dlx_w; int4 *t=dlx_desk?0:lying(p),*r,e=(dlx_w-1024)/2,dx,dy; if(!t||t[0xf04]!=1||popping(t))return; r=t+0x50;
+  if(r[3]<=r[1]||r[3]-r[1]>600||r[2]<=r[0]||r[2]-r[0]>780)return;
+  dy=r[3]>dlx_h-12?dlx_h-12-r[3]:0; dx=r[2]<36-e?36-e-r[2]:r[0]>988+e?988+e-r[0]:0; if(dy<-14)dy=-14; if(dx>20)dx=20; if(dx<-20)dx=-20; if(dx||dy)put(t,dx,dy);
+}
 void __cdecl dlx_ball_tick(void)
 {
   int4 i,g=Get_ShlGlobals(),top=*(int4*)(g+0x2b0),*r; float8 a;
@@ -73,7 +79,7 @@ void __cdecl dlx_ball_tick(void)
     extern int4 dlx_pond_open;
     if(dlx_pond_open){
       ashore(p);
-    }else keep_in_reach(p,*(int4*)(g+0x2b8));
+    }else { keep_in_reach(p,*(int4*)(g+0x2b8)); raise(p); }
     if(!same((char*)p+0x3696,"Auto-Roll"))continue;
     if(((int4(__attribute__((thiscall))*)(int4*))(*(int4*)(*p+0x21c)))(p))continue;
     dlx_ball_limit(p);

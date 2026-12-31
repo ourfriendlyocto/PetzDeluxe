@@ -291,6 +291,7 @@ code_r0x00567798:
     ((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(*piVar4 + 0x654))))((int4)(piVar4),(int4)((int4 *)piVar4[0x12bb]),(int4)(-1));
     break;
   case 7:
+    { extern void __cdecl dlx_award_post(int4*,int4*); dlx_award_post(piVar4,(int4*)a2[5]); }   /* DELUXE: it has just scratched there */
     iVar5 = a2[0x16];
     a2[0x16] = iVar5 + 1;
     piVar2 = (int4 *)piVar4[0xf54];

@@ -21,7 +21,7 @@ void dlx_debug_tick(void){
   else if((k=is(p,"guest"))){ p+=k; k=num(&p); dlx_guest_now=k+1+100*num(&p); }
   else if((k=is(p,"dress"))){ extern int4 dlx_debug_dress(int4); p+=k; dlx_answer=dlx_debug_dress(num(&p)); }
   else if((k=is(p,"adopt"))){ extern int4 dlx_debug_adopt(int4,int4,char*); int4 i; p+=k; i=num(&p); k=num(&p); while(*p==' ')p++; dlx_answer=dlx_debug_adopt(i,k,p); }
-  else if((k=is(p,"award"))){ extern void __cdecl dlx_award(int4,int4); int4 i; p+=k; i=num(&p); dlx_award(i,num(&p)); }
+  else if((k=is(p,"award"))){ extern void __cdecl dlx_award(int4,int4); int4 i; p+=k; i=num(&p); { extern void __cdecl dlx_award_by(int4); int4 n=num(&p); dlx_award_by(num(&p)); dlx_award(i,n); } }
   else if((k=is(p,"file"))){ static int4 q[22]; static char f[260]; int4 i; for(i=0;i<22;i++)q[i]=0; f[0]=0; q[0]=76;q[1]=*(int4*)(g+0x540);q[3]=(int4)(p[k]=='s'?"Pet\0*.pet\0\0":"Pictures\0*.bmp\0\0");q[7]=(int4)f;q[8]=260; i=p[k]; p[0]=0; ((F1)IAT(i==115?0x5a763c:0x5a7638))((int4)q); }
   else if((k=is(p,"aim"))){ int4 i=0; p+=k; while(*p&&i<30)aim[i++]=*p++; aim[i]=0; }
   else if((k=is(p,"win"))){ extern void __cdecl dlx_award_win(int4); p+=k; dlx_award_win(num(&p)); }
@@ -40,7 +40,9 @@ void dlx_debug_tick(void){
   else if((k=is(p,"names"))){ extern void __cdecl dlx_setnames(int4); p+=k; dlx_setnames(num(&p)); }
   else if((k=is(p,"say"))){ extern void __cdecl dlx_notice(char*); dlx_notice(p+k); }
   else if((k=is(p,"face"))){ extern int4 dlx_face_turn; extern const uint4 *__cdecl dlx_face(int4,int4); extern void __cdecl dlx_face_forget(void); int4 n; p+=k; n=num(&p); dlx_face_turn=num(&p); dlx_face_forget(); for(k=0;k<n&&k<*(int4*)A(0x66aa04);k++)dlx_face(*(int2*)dlx_pet_info(k),1); }
-  else if((k=is(p,"sky"))){ p+=k; dlx_pond_sky=num(&p); }
+  else if((k=is(p,"sky"))){ extern int4 dlx_sky_force; p+=k; dlx_sky_force=num(&p); }
+  else if((k=is(p,"redraw"))){ extern void __thiscall XStage__SetDirty(int4*,int4*,bool); extern int4 dlx_w,dlx_h; int4 e=(dlx_w-1024)/2,r[4]={-e,0,dlx_w-e,dlx_h}; XStage__SetDirty(*(int4**)A(0x668e30),r,true); }
+  else if((k=is(p,"world"))){ extern void __cdecl dlx_world_debug(int4); p+=k; dlx_world_debug(num(&p)); }
   else if((k=is(p,"fall"))){ int4 *a=*(int4**)A(0x66a820),*w=a?(int4*)a[0x26e]:0; p+=k; k=num(&p); dlx_answer=w?1|(w[0]!=0)<<1|(w[1]!=0)<<2:0; if(w&&k&&w[k-1]){ ((void(__thiscall*)(int4*))VT(w[k-1],0x2d8))((int4*)w[k-1]); ((char*)w)[k==1?0xd:0xc]=1; } }
   dlx_say[0]=0;
 }

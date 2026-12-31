@@ -16658,7 +16658,7 @@ void __thiscall PetSprite__LearnTrick(int4 *this, bool a1)
     if (100 < iVar4) {
       iVar4 = 100;
     }
-    { extern void __cdecl dlx_award_trick(int4,int4); dlx_award_trick(*(int4 *)(this[0x12d9] + 0x60 + ((this[0xf89] * 5 + this[0xf8a]) * 3 + this[0xf8b]) * 0x14),iVar4); }
+    { extern void __cdecl dlx_award_trick(int4,int4),dlx_award_by(int4); dlx_award_by(*(int2*)((char*)this+0x3694)); dlx_award_trick(*(int4 *)(this[0x12d9] + 0x60 + ((this[0xf89] * 5 + this[0xf8a]) * 3 + this[0xf8b]) * 0x14),iVar4); }
     AffinityDescriptor__dtor((int4 *)this[0xf8a]);
     iVar1 = Get_g_BannerSprite();
     pxVar2 = (xunknown4 *)(*(int4 *)(iVar1 + 0x3650) + 0x1f80);

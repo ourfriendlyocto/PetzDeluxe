@@ -182,6 +182,7 @@ finish:
   working=0;
   return 0;
 }
+int4 dlx_weather_live(void){ readPrefs(); return prefs.live; }
 void dlx_local_forecast(void){
   readPrefs();
   if(!prefs.live)return;
@@ -247,7 +248,7 @@ static int page; static unsigned char was[600];
    The two photo choices are in the photo window now. */
 extern int4 dlx_port,dlx_phone,dlx_case_pct; extern void __cdecl dlx_dlg_shift(int4,int4,int4,int4);
 static int gone(int id){ static const short N[]={1023,29120,20036,20037,20038,20039,29142,28700,28701,29134,20001,20012,29145,1027,28726,28727,28728,28729,28742,28741,28951,28952,28953,0}; int i; if(id==1018||id==1026||id==29119)return 1; if(dlx_port)for(i=0;N[i];i++)if(N[i]==id)return 1; if(id==28744)return dlx_phone; return !dlx_phone&&dlx_port&&(id==28737||id==28738); }
-static int pageOf(int id){ if(gone(id))return 99; if(id>=28800&&id<28880)return 3; if(id>=28725&&id<28730||id>=28735&&id<28745)return 1; if(id>=28730&&id<28735)return 0; if(id>=28770&&id<28790)return 4; if(id>=28940&&id<28999&&(id<28951||id>28953))return 6; for(unsigned i=0;i<sizeof(TABOF)/sizeof(TABOF[0]);i++)if(TABOF[i][0]==id)return TABOF[i][1]; return -1; }
+static int pageOf(int id){ if(gone(id))return 99; if(id>=28800&&id<28880)return 3; if(id>=28725&&id<28730||id>=28735&&id<28745)return 1; if(id>=28730&&id<28735)return 0; if(id>=28770&&id<28790)return 4; if(id>=28795&&id<28799)return 2; if(id>=28940&&id<28999&&(id<28951||id>28953))return 6; for(unsigned i=0;i<sizeof(TABOF)/sizeof(TABOF[0]);i++)if(TABOF[i][0]==id)return TABOF[i][1]; return -1; }
 static void turn(int w,int p){
   Fn2 show=(Fn2)USER24("ShowWindow"),style=(Fn2)USER24("GetWindowLongA"); int n=0; static int known; page=p; if(known!=w){known=w;n=1;}
   int i=0; for(int c=((Fn2)IMPORT24(0x5a74f0))(w,5);c&&i<600;c=((Fn2)IMPORT24(0x5a74f0))(c,2),i++){
@@ -282,6 +283,7 @@ int dlx_settings_tabs(int w,int msg,int id){
       tab24(w,"BUTTON","Backups",7,g[0],g[1],g[2]-g[0],g[3]-g[1],28730); tab24(w,"STATIC","One is made each time the game starts.",0,g[0]+11,g[1]+19,g[2]-g[0]-16,16,28731);
       int h=tab24(w,"COMBOBOX","",0x10000|3|0x200000,g[0]+11,g[1]+40,160,220,28732); for(int k=0;k<n;k++){ char t[60]; dlx_saves_label(k,t); send(h,0x143,0,(int)t); } send(h,0x14e,0,0);
       tab24(w,"BUTTON","Go Back...",0x10000,g[0]+178,g[1]+39,70,24,28733); }
+    { extern int4 __cdecl dlx_world_flashes(void); int g[4]={161,16,252,28}; units(w,(int)g); tab24(w,"BUTTON","Lightning Flashes",0x10000|3,g[0],g[1],g[2]-g[0],20,28797); ((Fn3)IMPORT24(0x5a75d0))(w,28797,dlx_world_flashes()!=0); }
     tab24(w,"BUTTON","Hotkeys",7,x,y,250,24+step*(KEYS_N+2),28940);
     for(int i=0;i<KEYS_N+2;i++){
       tab24(w,"STATIC",i<KEYS_N?(char*)KNAMES[i]:i==KEYS_N?"Duplicate Item":"Remove Item",0,x+12,y+22+i*step,110,18,28960+i);
@@ -293,7 +295,7 @@ int dlx_settings_tabs(int w,int msg,int id){
     ((Fn3)IMPORT24(0x5a75d0))(w,28951,prefs.live);
     ((Fn4)IMPORT24(0x5a755c))(w,0x111,28999,0);
   }
-  if(msg==0x111&&id==28999&&w==parent){ ((Fn3)IMPORT24(0x5a75d4))(w,1319,(int)"Weather"); ((Fn3)IMPORT24(0x5a75d4))(w,1035,(int)"Weather Effects"); { extern void __cdecl dlx_skin_again(int4); dlx_skin_again(w); } ((Fn3)IMPORT24(0x5a75d4))(w,28904,(int)"Sound"); if(dlx_port){ static int done; static const short UP[]={29121,1139,29114,29149,20003,28730,28731,28732,28733,0},UQ[]={28720,28721,28722,28723,29172,0}; int k; if(done!=w){ done=w; for(k=0;UP[k];k++)dlx_dlg_shift(w,UP[k],-32,0); for(k=0;UQ[k];k++)dlx_dlg_shift(w,UQ[k],-56,0); dlx_dlg_shift(w,28725,-56,30); dlx_dlg_shift(w,28735,-95,0); for(k=28736;k<=28740;k++)dlx_dlg_shift(w,k,-60,0); dlx_dlg_shift(w,28736,0,52); } if(page>4)page=0; }
+  if(msg==0x111&&id==28999&&w==parent){ ((Fn3)IMPORT24(0x5a75d4))(w,1319,(int)"Weather"); ((Fn3)IMPORT24(0x5a75d4))(w,1035,(int)"Weather Effects"); ((Fn3)IMPORT24(0x5a75d4))(w,1275,(int)"Always Day"); { extern void __cdecl dlx_skin_again(int4); dlx_skin_again(w); } ((Fn3)IMPORT24(0x5a75d4))(w,28904,(int)"Sound"); if(dlx_port){ static int done; static const short UP[]={29121,1139,29114,29149,20003,28730,28731,28732,28733,0},UQ[]={28720,28721,28722,28723,29172,0}; int k; if(done!=w){ done=w; for(k=0;UP[k];k++)dlx_dlg_shift(w,UP[k],-32,0); for(k=0;UQ[k];k++)dlx_dlg_shift(w,UQ[k],-56,0); dlx_dlg_shift(w,28725,-56,30); dlx_dlg_shift(w,28735,-95,0); for(k=28736;k<=28740;k++)dlx_dlg_shift(w,k,-60,0); dlx_dlg_shift(w,28736,0,52); } if(page>4)page=0; }
     turn(w,page); return 1; }
   if(msg==0x111&&w==parent&&(id>=28775&&id<28778||id>=28785&&id<28788)){ int up=id>=28785,k=id-(up?28785:28775); wvol[k]+=up?1:-1; if(wvol[k]<0)wvol[k]=0; if(wvol[k]>10)wvol[k]=10; showvol(w,k); return 1; }
   if(msg==0x111&&w==parent&&id==28733){                                  /* back to an older copy: at the next start */
@@ -312,7 +314,7 @@ int dlx_settings_tabs(int w,int msg,int id){
     int n=((Fn3)USER24("GetWindowTextA"))(child24(w,28953),(int)z,7);
     if(live&&n!=5){ turn(w,2); ((Fn3)IMPORT24(0x5a75d4))(w,28952,(int)"5 digits!"); return 1; }
     { extern void __cdecl dlx_setgpu(int4); dlx_setgpu(((Fn2)IMPORT24(0x5a75b8))(w,28726)==1); extern void __cdecl dlx_setscene(int4); dlx_setscene(((Fn2)IMPORT24(0x5a75b8))(w,28728)==1); extern void __cdecl dlx_sethd(int4),dlx_res_set(int4,int4); dlx_sethd(((Fn2)IMPORT24(0x5a75b8))(w,28735)==1); { extern void __cdecl dlx_setlight(int4); dlx_setlight(((Fn2)IMPORT24(0x5a75b8))(w,28742)==1); } { int a=send(child24(w,28738),0x147,0,0),b=send(child24(w,28740),0x147,0,0); if(a>=0&&b>=0){ if(dlx_phone){ if(dlx_case_pct!=100+25*a){ dlx_case_pct=100+25*a; CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Case Size",&dlx_case_pct,4,3); } a=0; } dlx_res_set(a,75+25*b); } } extern void __cdecl dlx_settoyz(int4); dlx_settoyz(((Fn2)IMPORT24(0x5a75b8))(w,28729)==1); }
-    dlx_snd_set(wvol[0],wvol[1],wvol[2]);
+    dlx_snd_set(wvol[0],wvol[1],wvol[2]); { extern void __cdecl dlx_world_set(int4); dlx_world_set(((Fn2)IMPORT24(0x5a75b8))(w,28797)==1); }
     { extern void __cdecl dlx_guest_sets(int4); int v=0; for(int k=0;k<GUESTS;k++)if(((Fn2)IMPORT24(0x5a75b8))(w,28800+k)!=1)v|=1<<k; dlx_guest_sets(v); }
     for(int i=0;i<KEYS_N;i++){int k=send(child24(w,28980+i),0x147,0,0);prefs.key[i]=k<0?0:vkof(k);}
     prefs.dup=send(child24(w,28980+KEYS_N),0x147,0,0)&3; prefs.rem=send(child24(w,28981+KEYS_N),0x147,0,0)&3;

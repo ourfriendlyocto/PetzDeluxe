@@ -221,18 +221,33 @@ static const Def DEF[]={
  B(PALS,1,'G',10,10,"Hold Still, Kid","A pet carries a baby.")
  B(PALS,1,'G',74,10,"Bedtime","A pet puts a baby to bed.")
  B(PALS,1,'G',27,10,"Fierce Baby","A baby tries to be scary.")
+ /* new ones only below here: the saved numbers go by the place in this list */
+ B(PAWS,0,'X',-99,1,"Scratch That","A cat scratches a scratching post.")
 };
 #define N ((int4)(sizeof(DEF)/sizeof(*DEF)))
 #define MAXN 400
 static struct { int4 ver,n[MAXN]; uint4 when[MAXN]; uint4 rooms,guests,games,junk,tiers,places,clock,season,layrooms; int4 lastday,fishday,fishdaycount; uint4 crew[8]; int4 wins,photos; int4 spare[60]; } S;
+/* who did it: up to six petz for each, the first ones stay.  A record of its own, so the old one keeps its form */
+#define WHO 6
+#define A_POST (N-1)
+static struct { int4 ver; int2 id[MAXN][WHO]; } P; static int2 act[WHO]; static int4 nact,pdirty;
+static void nobody(void){ nact=0; }
+static void also(int4 id){ int4 i; if(id<3000||id>3999)return; for(i=0;i<nact;i++)if(act[i]==id)return; if(nact<WHO)act[nact++]=id; }
+void __cdecl dlx_award_by(int4 id){ nobody(); also(id); }              /* the next one is because of this pet */
+static void credit(int4 i){ int4 k,j; for(k=0;k<nact;k++){ for(j=0;j<WHO&&P.id[i][j]&&P.id[i][j]!=act[k];j++); if(j<WHO&&!P.id[i][j]){P.id[i][j]=act[k];pdirty=1;} } }
+/* their faces, the last one ends at x1.  How many there are; dc 0 = only count them */
+int4 __cdecl dlx_award_faces(int4 i,int4 dc,int4 x1,int4 y,int4 n,int4 most)
+{ extern const uint4 *__cdecl dlx_face(int4,int4); extern int4 __cdecl dlx_face_dc(int4,int4,int4,int4,int4); int4 k,m=0,id[WHO]; if(i<0||i>=MAXN)return 0; for(k=0;k<WHO&&m<most;k++)if(P.id[i][k]&&dlx_face(P.id[i][k],dc==0))id[m++]=P.id[i][k];
+  if(dc)for(k=0;k<m;k++)dlx_face_dc(dc,x1-(m-k)*(n+2),y,n,id[k]); return m; }
 static int4 loaded,fresh,dirty,quiet,itemTotal,step,sticky;
 static int4 fishTotal[5];
 static int4 target(int4 i)
 { if(DEF[i].goal)return DEF[i].goal; switch(i){ case A_FPOND: return fishTotal[1]; case A_FRIVER: return fishTotal[2]; case A_FBEACH: return fishTotal[3]; case A_FALL: return fishTotal[0]; case A_FHALF: return (fishTotal[0]+1)/2; case A_ITEMALL: return itemTotal; } return 0; }
 static void today(int2 *t){ ((F1)((F2)IAT(0x5a7114))(((F1)IAT(0x5a70d8))((int4)"kernel32.dll"),(int4)"GetLocalTime"))((int4)t); }   /* y m weekday d h m s */
-static void write_(void){ if(dirty){ dirty=0; CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Achievements",&S,sizeof(S),3); } }
+static void write_(void){ if(pdirty){ pdirty=0; CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Achievement Petz",&P,sizeof(P),3); } if(dirty){ dirty=0; CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Achievements",&S,sizeof(S),3); } }
 static void read_(void)
 { if(loaded)return; loaded=1; if(!CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Achievements",&S,sizeof(S),3,false)||S.ver!=1){ __builtin_memset(&S,0,sizeof(S)); S.ver=1; fresh=60; }
+  if(!CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Achievement Petz",&P,sizeof(P),3,false)||P.ver!=1){ __builtin_memset(&P,0,sizeof(P)); P.ver=1; }
   if(!(S.spare[20]&1)){ int4 i; S.spare[20]|=1; dirty=1; for(i=B0;i<N;i++)if(DEF[i].kind=='C'){S.when[i]=0;S.n[i]=0;} } }      /* before build 43 the way to the toy was enough: once more */
 /* not looked at yet: green on the page until the mouse is over it */
 static int4 isnew(int4 i){ return S.spare[i>>5]>>(i&31)&1; }
@@ -240,16 +255,18 @@ static int4 total(int4 g,int4 *all){ int4 i,k=0,a=0; for(i=0;i<N;i++)if(g<0||DEF
 static void done(int4 i)
 { int2 t[8]; today(t); S.when[i]=t[0]*10000+t[1]*100+t[3]; dirty=1; if(fresh>0)quiet++; else S.spare[i>>5]|=1u<<(i&31),dlx_award_notice((char*)DEF[i].name,i); write_(); }
 void __cdecl dlx_award_to(int4 i,int4 v)
-{ int4 g; read_(); if(i<0||i>=N||S.when[i])return; if(v>S.n[i]){S.n[i]=v;dirty=1;} g=target(i); if(g>0&&S.n[i]>=g)done(i); }
+{ int4 g; read_(); if(i<0||i>=N||S.when[i])return; if(v>S.n[i]){S.n[i]=v;dirty=1;credit(i);} g=target(i); if(g>0&&S.n[i]>=g)done(i); }
 void __cdecl dlx_award(int4 i,int4 n){ read_(); if(i>=0&&i<N&&!S.when[i])dlx_award_to(i,S.n[i]+n); }
 static int4 bits(uint4 v){int4 n=0;for(;v;v&=v-1)n++;return n;}
 static int4 mark(uint4 *set,int4 bit){ uint4 o=*set; *set|=1u<<bit; if(o!=*set)dirty=1; return bits(*set); }
 
 /* ---- where things happen ---- */
-void __cdecl dlx_award_photo(void){ extern int4 __cdecl dlx_petz_out(void); if(!dlx_petz_out())return; dlx_award(A_PHOTO1,1);dlx_award(A_PHOTO25,1);dlx_award(A_PHOTO100,1); }
-void __cdecl dlx_award_trick(int4 before,int4 after){ dlx_award(A_TRICK1,1); if(before<100&&after>=100){dlx_award(A_TRICKM,1);dlx_award(A_TRICK5,1);} }
+void __cdecl dlx_award_photo(void){ extern int4 __cdecl dlx_petz_out(void); if(!dlx_petz_out())return; nobody(); dlx_award(A_PHOTO1,1);dlx_award(A_PHOTO25,1);dlx_award(A_PHOTO100,1); }
+void __cdecl dlx_award_post(int4 *p,int4 *t){ extern int4 __cdecl dlx_scratcher(int4*); if(!dlx_scratcher(t))return; dlx_award_by(*(int2*)((char*)p+0x3694)); dlx_award(A_POST,1); nobody(); }
+static void everybody(void){ int4 i; nobody(); for(i=0;i<*(int4*)A(0x66a860);i++){ int4 *p=dlx_out_pet(i); if(p&&!*(uint1*)((char*)p+0x136)&&p[0xed9]==*(int4*)A(0x66a820))also(*(int2*)((char*)p+0x3694)); } }
+void __cdecl dlx_award_trick(int4 before,int4 after){ dlx_award(A_TRICK1,1); if(before<100&&after>=100){dlx_award(A_TRICKM,1);dlx_award(A_TRICK5,1);} nobody(); }
 void __cdecl dlx_award_win(int4 kind)                                  /* 1 course, 3 bonez, 4 scarabs, 5 tic-tac-toe, 7 knight */
-{ int4 k=kind==1?A_GCOURSE:kind==3?A_GBONE:kind==4?A_GSCARAB:kind==5?A_GTTT:kind==7?A_GKNIGHT:-1; read_(); if(k<0)return; dlx_award(k,1); dlx_award_to(A_GALL,mark(&S.games,kind)); dlx_award(A_GWIN25,1); }
+{ int4 k=kind==1?A_GCOURSE:kind==3?A_GBONE:kind==4?A_GSCARAB:kind==5?A_GTTT:kind==7?A_GKNIGHT:-1; read_(); if(k<0)return; if(kind!=7)everybody(); dlx_award(k,1); dlx_award_to(A_GALL,mark(&S.games,kind)); dlx_award(A_GWIN25,1); nobody(); }
 void __cdecl dlx_award_items(int4 have,int4 all){ itemTotal=all; dlx_award_to(A_ITEM50,have);dlx_award_to(A_ITEM100,have);dlx_award_to(A_ITEMALL,have); }
 static const char *ROOMS[]={"Family Room","Back Yard","Fantasy Castle","Haunted Mansion","Kitchen","Salon","Beach","The Pond","The River","Arabia","AsianTemple","Circus","Snow Scene","South Seas","Wild West"};
 #define NROOM 15
@@ -266,12 +283,12 @@ static void fishes(void)
 }
 void __cdecl dlx_award_fish(int4 tier,int4 place,int4 sky,char *who)   /* place 1 pond, 2 river, 4 beach */
 {
-  int2 t[8]; int4 d,i; uint4 h=2166136261u; read_(); today(t); d=t[0]*10000+t[1]*100+t[3]; fishes();
+  int2 t[8]; int4 d,i; uint4 h=2166136261u; extern int4 __cdecl dlx_face_name(const char*,int4); read_(); dlx_award_by(dlx_face_name(who,1)); today(t); d=t[0]*10000+t[1]*100+t[3]; fishes();
   S.places|=place; dlx_award_to(A_FTHREE,bits(S.places&7)); if(t[4]>=22||t[4]<5)dlx_award(A_FNIGHT,1);
   dlx_award_to(A_FCLOCK,mark(&S.clock,t[4]<5||t[4]>=22?3:t[4]<12?0:t[4]<17?1:2)); dlx_award_to(A_FSEASON,mark(&S.season,t[1]%12/3));
   if(sky==3||sky==5)dlx_award(A_FRAIN,1); if(sky==4)dlx_award(A_FSNOW,1); if(sky==5)dlx_award(A_FSTORM,1);
   if(S.fishday!=d){S.fishday=d;S.fishdaycount=0;} dlx_award_to(A_FDAY,++S.fishdaycount);
-  if(who&&*who){ for(;*who;who++)h=(h^(uint1)*who)*16777619u; for(i=0;i<8&&S.crew[i]&&S.crew[i]!=h;i++); if(i<8)S.crew[i]=h; for(i=0;i<8&&S.crew[i];i++); dlx_award_to(A_FTEAM,i); } dirty=1;
+  if(who&&*who){ for(;*who;who++)h=(h^(uint1)*who)*16777619u; for(i=0;i<8&&S.crew[i]&&S.crew[i]!=h;i++); if(i<8)S.crew[i]=h; for(i=0;i<8&&S.crew[i];i++); dlx_award_to(A_FTEAM,i); } dirty=1; nobody();
 }
 void __cdecl dlx_award_junk(int4 k){ read_(); if(k>=3){dlx_award(A_FTOY,1);return;} dlx_award(A_FJUNK,1); dlx_award_to(A_FJUNK3,mark(&S.junk,k)); }
 void __cdecl dlx_award_gave(int4 free){ dlx_award(free?A_FFREE:A_FGIVE,1); }
@@ -287,15 +304,15 @@ static int4 depth(int4 *a,int4 n){ int4 m,f; if(!a||n>6)return 0; m=depth((int4*
 static void family(void)
 {
   int4 i,j,c=0,d=0,n=0,nb=0; static char *br[32]; if(!*(int4*)A(0x66aa00)||!*(int4*)A(0x66aa10))return;
-  for(i=0;i<NPETZ;i++){ int4 *q=PINFO(i),*a; char *f=(char*)INFO(i)+0x202,*e=f,*b; if(!q)continue; a=(int4*)q[0x16eed]; if(!a)continue;
+  for(i=0;i<NPETZ;i++){ int4 *q=PINFO(i),*a; char *f=(char*)INFO(i)+0x202,*e=f,*b; if(!q)continue; a=(int4*)q[0x16eed]; if(!a)continue; dlx_award_by(*(int2*)INFO(i));
     if(a[0]||a[1]){ dlx_award_to(A_LITTER,1); if(PetzInfo__GetIsAtBreedableAge(q))dlx_award_to(A_GROWN,1); }
     if((j=depth(a,0))>=2)dlx_award_to(A_TREE3,j); if(PetzInfo__GetIsDependent(q))continue; n++; for(;*f;f++)if(*f=='.')e=f; if((e[1]|32)=='c')c++; else if((e[1]|32)=='d')d++;
     b=(char*)PetzInfo__GetBreedText(i); if(b!=(char*)A(0x66a9a8)&&b[0]&&nb<32){ for(j=0;j<nb&&!same(br[j],b);j++); if(j==nb)br[nb++]=b; } }
-  dlx_award_to(A_ADOPT,n);dlx_award_to(A_PETS10,n);dlx_award_to(A_PETS25,n);dlx_award_to(A_CATS5,c);dlx_award_to(A_DOGS5,d);dlx_award_to(A_BOTH,(c>0)+(d>0));dlx_award_to(A_BREED5,nb);dlx_award_to(A_BREED15,nb);
+  nobody(); dlx_award_to(A_ADOPT,n);dlx_award_to(A_PETS10,n);dlx_award_to(A_PETS25,n);dlx_award_to(A_CATS5,c);dlx_award_to(A_DOGS5,d);dlx_award_to(A_BOTH,(c>0)+(d>0));dlx_award_to(A_BREED5,nb);dlx_award_to(A_BREED15,nb);
 }
 static void looks(int4 *p,Eye *e)
 {
-  int4 *m=(int4*)p[0xf54],*g=m?(int4*)m[5]:0,a=g?g[1]:-1,b=g?g[0x11]:-1,s=p[0xf41],i;
+  int4 *m=(int4*)p[0xf54],*g=m?(int4*)m[5]:0,a=g?g[1]:-1,b=g?g[0x11]:-1,s=p[0xf41],i; dlx_award_by(e->id);
   if(a!=e->goal){e->goal=a;e->g=0;} if(b!=e->plan){e->plan=b;e->p=0;}
   if(s!=e->state){ if(s==9&&e->asleep>40)dlx_award(A_WAKE,1); if(s==38){dlx_award(A_TREAT1,1);dlx_award(A_TREAT50,1);} if(s==37&&e->state!=37){dlx_award(A_MEAL1,1);dlx_award(A_MEAL50,1);} e->state=s;e->s=0; }
   if(a==18&&e->g==0){dlx_award(A_DRESS1,1);dlx_award(A_DRESS25,1);}
@@ -303,7 +320,7 @@ static void looks(int4 *p,Eye *e)
   e->g++;e->p++;e->s++; e->asleep=PetSprite__AreWeAsleep(p)&&s!=9?e->asleep+1:0;
   if(s==9&&e->s==100)dlx_award(A_CARRY,1); if(s==52||s==53){ static int4 stroked; if(++stroked%20==0){dlx_award(A_PET1,1);dlx_award(A_PET10M,1);} }
   if(a==67||s==66)dlx_award(A_PAINT,1);
-  for(i=B0;i<N;i++){ const Def *d=DEF+i; if(S.when[i]||d->kind=='G'&&d->code==26&&roomno()!=6)continue;   /* (they wander like that in other places, too) */ if(d->kind=='C'?e->chew==d->hold:d->kind=='S'?s==d->code&&e->s==d->hold:s==9||s>=13&&s<=16?0:d->kind=='G'?a==d->code&&e->g==d->hold:b==d->code&&e->p==d->hold)dlx_award(i,1); }
+  for(i=B0;i<N;i++){ const Def *d=DEF+i; if(S.when[i]||d->kind=='G'&&d->code==26&&roomno()!=6)continue;   /* (they wander like that in other places, too) */ if(d->kind=='C'?e->chew==d->hold:d->kind=='S'?s==d->code&&e->s==d->hold:s==9||s>=13&&s<=16?0:d->kind=='G'?a==d->code&&e->g==d->hold:b==d->code&&e->p==d->hold){ int4 k; if(d->group==PALS)for(k=0;k<16;k++)if(eye+k!=e&&eye[k].id&&(d->kind=='S'?eye[k].state==d->code:d->kind=='G'?eye[k].goal==d->code:eye[k].plan==d->code))also(eye[k].id); dlx_award(i,1); dlx_award_by(e->id); } }
 }
 static void brushing(int4 *p)
 { static int4 n,wait; int4 *t=*(int4**)A(0x66a094); if(S.when[A_BRUSH]||!t||!RTDynamicCast(t,0,A(0x63bf48),A(0x645718),0)){n=0;return;}
@@ -313,15 +330,15 @@ static void room(int4 pets)                                            /* once i
   int4 *a=*(int4**)A(0x66a820),r=roomno(),g,i,n=0; int2 t[8]; int4 d; char *nm; if(!a)return; nm=(char*)a+9; today(t); d=t[0]*10000+t[1]*100+t[3];
   if(S.lastday!=d){ S.lastday=d; dirty=1; dlx_award(A_DAYS7,1);dlx_award(A_DAYS30,1);dlx_award(A_DAYS100,1); }
   if(t[1]==12&&t[3]==25)dlx_award(A_XMAS,1); if(t[1]==10&&t[3]==31)dlx_award(A_HALLOW,1); if(t[1]==2&&t[3]==14)dlx_award(A_VALEN,1); if(t[1]==1&&t[3]==1)dlx_award(A_NEWYEAR,1); if(t[3]==13&&t[2]==5)dlx_award(A_FRI13,1);
-  if(pets){ if(t[4]<4)dlx_award(A_NIGHT,1); if(t[4]>=5&&t[4]<7)dlx_award(A_EARLY,1); }
+  if(pets){ everybody(); if(t[4]<4)dlx_award(A_NIGHT,1); if(t[4]>=5&&t[4]<7)dlx_award(A_EARLY,1); nobody(); }
   { const char *f=dlx_ratename(dlx_rate()); if(f[0]=='2'&&f[1]=='0'&&(f[2]<'0'||f[2]>'9')&&step>200)dlx_award(A_FPS20,1); }
-  if(dlx_desk){ if(pets){ dlx_award(A_DESK,1); static int4 s; if(++s>=60){s=0;dlx_award(A_DESK60,1);} } return; }
+  if(dlx_desk){ if(pets){ everybody(); dlx_award(A_DESK,1); static int4 s; if(++s>=60){s=0;dlx_award(A_DESK60,1);} nobody(); } return; }
   if(r>=0)dlx_award_to(A_ROOMS,mark(&S.rooms,r));
   else if(nm[0]&&!same(nm,"Fullscreen")&&!same(nm,"Crib")&&!same(nm,"Adoption Center")&&!same(nm,"Editor")&&!same(nm,"Screen Saver")&&!same(nm,"Nursery")&&*(char*)(a+2)&&++sticky>8)dlx_award(A_OWNROOM,1);
   if(r>=0)sticky=0;
   if((g=dlx_guest_which())>=0&&g<18){ i=mark(&S.guests,g); dlx_award_to(A_GUEST1,i);dlx_award_to(A_GUEST9,i);dlx_award_to(A_GUEST18,i); if(g==0)dlx_award(A_DEER,1); if(g==1)dlx_award(A_DUCK,1); }
-  if(pets){ int4 *w=(int4*)a[0x26e]; if(r==7||r==8){ if(dlx_pond_sky==3||dlx_pond_sky==5)dlx_award(A_RAIN,1); if(dlx_pond_sky==4)dlx_award(A_SNOW,1); }
-    else if(w&&(r==1||r==6||r==12)){ if(w[0]&&((char*)w)[0xd])dlx_award(A_SNOW,1); if(w[1]&&((char*)w)[0xc])dlx_award(A_RAIN,1);   /* [0] = Sprite_SnowMaker, [1] = the rain */ } }
+  if(pets){ int4 *w=(int4*)a[0x26e]; everybody(); if(r==7||r==8){ if(dlx_pond_sky==3||dlx_pond_sky==5)dlx_award(A_RAIN,1); if(dlx_pond_sky==4)dlx_award(A_SNOW,1); }
+    else if(w&&(r==1||r==6||r==12)){ if(w[0]&&((char*)w)[0xd])dlx_award(A_SNOW,1); if(w[1]&&((char*)w)[0xc])dlx_award(A_RAIN,1);   /* [0] = Sprite_SnowMaker, [1] = the rain */ } nobody(); }
   if(!S.when[A_DECOR]||!S.when[A_FRAME]){ for(i=0;i<a[0x45];i++){ int4 *t=((int4**)a[0x44])[i]; if(!t||!(t=(int4*)RTDynamicCast(t,0,A(0x63bf48),A(0x6450a8),0))||!*((char*)t+0x3896)||t==*(int4**)A(0x66a094))continue; n++;
       if(t[0xedb]==-50000&&(t=(int4*)RTDynamicCast(t,0,A(0x63bf48),A(0x646540),0))){ extern int4 __cdecl dlx_fish_frame(char*); if(*(char*)(t+0xf1e)&&dlx_fish_frame((char*)(t+0xf1e))<0)dlx_award(A_FRAME,1); } }
     if(pets||n>=20)dlx_award_to(A_DECOR,n); }
@@ -333,10 +350,10 @@ void __cdecl dlx_award_tick(void)                                      /* with e
   for(i=0;i<16;i++)eye[i].seen=0;
   for(i=0;i<*(int4*)A(0x66a860)&&n<16;i++){ int4 *p=dlx_out_pet(i),id; if(!p||*(uint1*)((char*)p+0x136)||p[0xed9]!=*(int4*)A(0x66a820))continue; id=*(int2*)((char*)p+0x3694); if(mine(id)<0)continue; ps[n++]=p;
     for(e=0,k=0;k<16;k++)if(eye[k].id==id)e=eye+k; if(!e)for(k=0;k<16;k++)if(!eye[k].id){e=eye+k;__builtin_memset(e,0,sizeof(Eye));e->id=id;break;} if(!e)continue;
-    e->seen=1; looks(p,e); brushing(p); zz+=e->asleep>40; if(step%20==0&&!(p[0xf41]==9)&&dlx_pond_wet(p))dlx_award(A_SWIM,1); }
+    e->seen=1; looks(p,e); brushing(p); zz+=e->asleep>40; if(step%20==0&&!(p[0xf41]==9)&&dlx_pond_wet(p))dlx_award(A_SWIM,1); nobody(); }
   for(i=0;i<16;i++)if(!eye[i].seen)eye[i].id=0;
-  if(n){ dlx_award(A_OUT,1); if(S.n[A_EIGHT]<n)dlx_award_to(A_EIGHT,n); if(zz){dlx_award_to(A_SLEEP3,zz);dlx_award_to(A_SLEEP6,zz);}
-    if(n>=2&&!S.when[A_SPIN8]&&step%5==0){ for(i=0;i<16;i++)if(eye[i].id&&eye[i].goal!=43&&eye[i].goal!=25&&eye[i].goal>=0&&eye[i].g>10){ for(k=0,zz=0;k<16;k++)zz+=eye[k].id&&eye[k].goal==eye[i].goal; if(zz>sync)sync=zz; } if(sync>=2)dlx_award_to(A_SPIN8,sync); } }
+  if(n){ everybody(); dlx_award(A_OUT,1); if(S.n[A_EIGHT]<n)dlx_award_to(A_EIGHT,n); nobody(); if(zz){ for(i=0;i<16;i++)if(eye[i].id&&eye[i].asleep>40)also(eye[i].id); dlx_award_to(A_SLEEP3,zz);dlx_award_to(A_SLEEP6,zz); nobody();}
+    if(n>=2&&!S.when[A_SPIN8]&&step%5==0){ for(i=0;i<16;i++)if(eye[i].id&&eye[i].goal!=43&&eye[i].goal!=25&&eye[i].goal>=0&&eye[i].g>10){ for(k=0,zz=0;k<16;k++)zz+=eye[k].id&&eye[k].goal==eye[i].goal; if(zz>sync)sync=zz; } if(sync>=2){ everybody(); dlx_award_to(A_SPIN8,sync); nobody(); } } }
   if(step%20==0)room(n);
   if(step%100==30){ family(); fishes(); { extern void __cdecl dlx_inv_counts(void); dlx_inv_counts(); }
     for(i=B0,k=0;i<N;i++)k+=S.when[i]!=0; dlx_award_to(A_BEH25,k);dlx_award_to(A_BEH50,k); dlx_award_to(A_LIFE,total(-1,0)); }
@@ -387,12 +404,13 @@ void __cdecl dlx_award_page(int4 dc,uint4 *px,int4 w,int4 gx,int4 gy,int4 gw,int
     ((F2)IAT(0x5a7068))(dc,bold); text(dc,GNAME[i],22,y+1,140,y+28,0x24,0xffffff); n=total(i-1,&a); PF(b,(int4)"%d/%d",n,a); ((F2)IAT(0x5a7068))(dc,small); text(dc,b,100,y+1,158,y+28,0x26,n==a?0x9cf09c:dlx_mix(dlx_blue,0xffffff,150)); }
   if(!nlist)text(dc,"No achievement fits",gx,gy,gx+gw,gy+120,0x25,dlx_mix(dlx_blue,0xffffff,150));
   for(k=0;k<SEEN&&top+k<nlist;k++){
-    int4 on,g,v,h; i=list[top+k]; on=S.when[i]!=0;h=hidden(i); y=gy+k*ROW; g=target(i);v=S.n[i]; if(v>g||on)v=g;
+    int4 on,g,v,h,z; i=list[top+k]; z=hidden(i)?0:dlx_award_faces(i,0,0,0,0,WHO); on=S.when[i]!=0;h=hidden(i); y=gy+k*ROW; g=target(i);v=S.n[i]; if(v>g||on)v=g;
     dlx_box(dc,gx+1,y+1,gx+gw,y+ROW,isnew(i)?0x187545:on?dlx_mix(dlx_blue,0,20):back);
-    ((F2)IAT(0x5a7068))(dc,bold); text(dc,h?"???":DEF[i].name,gx+56,y+6,gx+gw-126,y+24,0x8024,on?0xffe27a:dlx_mix(dlx_blue,0xffffff,205));
-    ((F2)IAT(0x5a7068))(dc,small); text(dc,h?"A secret.":DEF[i].text,gx+56,y+24,gx+gw-126,y+52,0x10,on?0xffffff:soft);
+    ((F2)IAT(0x5a7068))(dc,bold); text(dc,h?"???":DEF[i].name,gx+56,y+6,gx+gw-130-z*28,y+24,0x8024,on?0xffe27a:dlx_mix(dlx_blue,0xffffff,205));
+    ((F2)IAT(0x5a7068))(dc,small); text(dc,h?"A secret.":DEF[i].text,gx+56,y+24,gx+gw-130-z*28,y+52,0x10,on?0xffffff:soft);
     if(on){ uint4 d=S.when[i]; PF(b,(int4)"%s %d, %d",(int4)MON[(d/100%100+11)%12],d%100,d/10000); text(dc,b,gx+gw-124,y+1,gx+gw-10,y+ROW,0x26,0x9cf09c); }
     else if(!h&&g>1){ int4 x0=gx+gw-116,x1=gx+gw-12,m; m=g>0?(int4)((x1-x0-2)*(float8)v/g):0; if(i==A_PET10M)PF(b,(int4)"%d:%02d / 10:00",v/60,v%60); else PF(b,(int4)"%d / %d",v,g); text(dc,b,x0,y+12,x1,y+28,0x25,soft); dlx_box(dc,x0,y+31,x1,y+39,dlx_line); dlx_box(dc,x0+1,y+32,x1-1,y+38,dlx_mix(dlx_blue,0,170)); dlx_box(dc,x0+1,y+32,x0+1+m,y+38,0x70d060); } }
+  for(k=0;k<SEEN&&top+k<nlist;k++){ i=list[top+k]; if(!hidden(i))dlx_award_faces(i,dc,gx+gw-128,gy+k*ROW+14,26,WHO); }
   dlx_flushgdi();
   for(k=0;k<SEEN&&top+k<nlist;k++){ i=list[top+k]; dlx_award_medal(i,px,w,gx+8,gy+k*ROW+8,S.when[i]!=0); }
 }
