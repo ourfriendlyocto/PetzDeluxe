@@ -132,7 +132,7 @@ void __thiscall XBallzData___LoadBallzHeader(int4 *this)
       piVar2 = (int4 *)this[0x59];
       xStack_8 = 0xffffffff;
       piVar4 = (int2 *)XMemory__XLock(piVar2,false,false);
-      if (piVar4[2] != 0xf) {
+      if (piVar4[2] != 0xf && piVar4[2] != 0xe) {   /* DELUXE: 14 is the same but for the text at the start of the pictures; the dance of the dogz in the Music Box is one */
         AffinityDescriptor__dtor((int4 *)(int4)piVar4[2]);
         SafeStringCopy((char *)A(0x6444a8),&cStack_138,0x3ff);
         xRam006696c0 = 9;

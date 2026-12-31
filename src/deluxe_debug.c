@@ -42,6 +42,7 @@ void dlx_debug_tick(void){
   else if((k=is(p,"face"))){ extern int4 dlx_face_turn; extern const uint4 *__cdecl dlx_face(int4,int4); extern void __cdecl dlx_face_forget(void); int4 n; p+=k; n=num(&p); dlx_face_turn=num(&p); dlx_face_forget(); for(k=0;k<n&&k<*(int4*)A(0x66aa04);k++)dlx_face(*(int2*)dlx_pet_info(k),1); }
   else if((k=is(p,"sky"))){ extern int4 dlx_sky_force; p+=k; dlx_sky_force=num(&p); }
   else if((k=is(p,"redraw"))){ extern void __thiscall XStage__SetDirty(int4*,int4*,bool); extern int4 dlx_w,dlx_h; int4 e=(dlx_w-1024)/2,r[4]={-e,0,dlx_w-e,dlx_h}; XStage__SetDirty(*(int4**)A(0x668e30),r,true); }
+  else if((k=is(p,"goals"))){ extern int4 *dlx_out_pet(int4); extern void __cdecl dlx_notice(char*); static char b[90]; int n=0,j; for(k=0;k<*(int4*)A(0x66a860)&&n<66;k++){ int4 *q=dlx_out_pet(k),*m,*t,*c; const char *z; if(!q||!(m=(int4*)q[0xf54])||!(t=(int4*)m[5])||t[1]<0||t[1]>=*(int4*)A(0x66b0c4))continue; c=(*(int4***)A(0x66b0c0))[t[1]]; c=((int4**)*c)[-1]; z=(char*)c[3]+16; for(j=0;j<11&&z[j]!='@';j++)b[n++]=z[j]; b[n++]='0'+t[13]%10; b[n++]=' '; } b[n]=0; dlx_notice(b); }
   else if((k=is(p,"world"))){ extern void __cdecl dlx_world_debug(int4); p+=k; dlx_world_debug(num(&p)); }
   else if((k=is(p,"fall"))){ int4 *a=*(int4**)A(0x66a820),*w=a?(int4*)a[0x26e]:0; p+=k; k=num(&p); dlx_answer=w?1|(w[0]!=0)<<1|(w[1]!=0)<<2:0; if(w&&k&&w[k-1]){ ((void(__thiscall*)(int4*))VT(w[k-1],0x2d8))((int4*)w[k-1]); ((char*)w)[k==1?0xd:0xc]=1; } }
   dlx_say[0]=0;

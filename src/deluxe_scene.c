@@ -276,6 +276,7 @@ int4 dlx_pond_click(int4 x,int4 y){
   return 0;
 }
 int4 dlx_pond_wet(int4 *p){ int id=*(int2*)((char*)p+0x3694); if(!dlx_pond_open)return 0; for(int i=0;i<NS;i++)if(slots[i].id==id)return slots[i].wet&&!slots[i].deer; return 0; }
+int4 dlx_pond_busy(int4 *p){ int id=*(int2*)((char*)p+0x3694); if(dlx_pond_open)for(int i=0;i<NS;i++)if(slots[i].id==id)return slots[i].deer||slots[i].phase; return 0; }     /* fishing, or on the way there */
 static Visitor *visitor(int id){
   Visitor *empty=0;
   for(int i=0;i<NS;i++){

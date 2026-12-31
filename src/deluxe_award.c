@@ -180,14 +180,14 @@ static const Def DEF[]={
  B(PAWS,0,'G',99,30,"Sunbathing","A pet lies in the sun.")
  B(PAWS,0,'G',104,30,"That One Looks Like a Bone","A pet watches the clouds.")
  B(PAWS,0,'G',85,15,"Straight from the Tap","A pet drinks from the sink.")
- B(PAWS,0,'G',107,20,"Cozy","A pet watches the fire in the Family Room.")
- B(PAWS,0,'G',108,1,"Who's There?","A pet hears a dog barking far away.")
+ B(PAWS,0,'N',0,20,"Cozy","A pet watches the fire in the Family Room.")
+ B(PAWS,0,'N',1,1,"Who's There?","A pet hears a dog barking far away.")
  B(PAWS,0,'G',26,15,"Catch the Wave","A pet explores the waves at The Beach.")
- B(PAWS,0,'G',109,1,"Music Lover","A pet listens to the Music Box.")
- B(PAWS,0,'G',110,1,"Dashing Through the Snow","A pet rides the sled.")
- B(PAWS,0,'G',111,1,"Brrr!","A pet is cold in the snow.")
- B(PAWS,0,'G',112,1,"Slip and Slide","A pet slides through the snow.")
- B(PAWS,0,'G',113,1,"Do You Know Him?","A pet looks at the snowman.")
+ B(PAWS,0,'N',2,1,"Music Lover","A pet dances to the Music Box.")
+ B(PAWS,0,'N',3,1,"Dashing Through the Snow","A pet rides the sled.")
+ B(PAWS,0,'N',4,1,"Brrr!","A pet is cold in the snow.")
+ B(PAWS,0,'N',5,1,"Slip and Slide","A pet slides through the snow.")
+ B(PAWS,0,'N',6,1,"Do You Know Him?","A pet looks at the snowman.")
  B(PAWS,0,'G',77,10,"Beep Beep!","A pet rides on something.")
  B(PAWS,0,'G',54,30,"Cat and Mouse","A pet waits for a mouse.")
  B(PAWS,0,'G',67,10,"My Beautiful Fur!","A pet notices that it was painted.")
@@ -248,7 +248,8 @@ static void write_(void){ if(pdirty){ pdirty=0; CDataFile__SetInstData((int4*)A(
 static void read_(void)
 { if(loaded)return; loaded=1; if(!CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Achievements",&S,sizeof(S),3,false)||S.ver!=1){ __builtin_memset(&S,0,sizeof(S)); S.ver=1; fresh=60; }
   if(!CDataFile__GetInstData((int4*)A(0x6658d0),"Deluxe Achievement Petz",&P,sizeof(P),3,false)||P.ver!=1){ __builtin_memset(&P,0,sizeof(P)); P.ver=1; }
-  if(!(S.spare[20]&1)){ int4 i; S.spare[20]|=1; dirty=1; for(i=B0;i<N;i++)if(DEF[i].kind=='C'){S.when[i]=0;S.n[i]=0;} } }      /* before build 43 the way to the toy was enough: once more */
+  if(!(S.spare[20]&1)){ int4 i; S.spare[20]|=1; dirty=1; for(i=B0;i<N;i++)if(DEF[i].kind=='C'){S.when[i]=0;S.n[i]=0;} }      /* before build 43 the way to the toy was enough: once more */
+  if(!(S.spare[20]&2)){ int4 i,k; S.spare[20]|=2; dirty=pdirty=1; for(i=B0;i<N;i++)if(DEF[i].kind=='N'){S.when[i]=0;S.n[i]=0;for(k=0;k<WHO;k++)P.id[i][k]=0;} } }      /* before build 56 these were given for something else: once more */
 /* not looked at yet: green on the page until the mouse is over it */
 static int4 isnew(int4 i){ return S.spare[i>>5]>>(i&31)&1; }
 static int4 total(int4 g,int4 *all){ int4 i,k=0,a=0; for(i=0;i<N;i++)if(g<0||DEF[i].group==g){a++;k+=S.when[i]!=0;} if(all)*all=a; return k; }
@@ -310,9 +311,29 @@ static void family(void)
     b=(char*)PetzInfo__GetBreedText(i); if(b!=(char*)A(0x66a9a8)&&b[0]&&nb<32){ for(j=0;j<nb&&!same(br[j],b);j++); if(j==nb)br[nb++]=b; } }
   nobody(); dlx_award_to(A_ADOPT,n);dlx_award_to(A_PETS10,n);dlx_award_to(A_PETS25,n);dlx_award_to(A_CATS5,c);dlx_award_to(A_DOGS5,d);dlx_award_to(A_BOTH,(c>0)+(d>0));dlx_award_to(A_BREED5,nb);dlx_award_to(A_BREED15,nb);
 }
+/* behaviors that a room or a toy brings along get the next free number when it is loaded, so the number says nothing: their class has a name.  -1 = none of these */
+static int4 brought(int4 a)
+{
+  static const char *NAME[]={"WatchFire","DistantDogBarking","MusicBox","RideOnSled","ActCold","RunAndSlide","WatchSnowman"}; int4 *o,*c,i,k; const char *t; if(a<0||a>=*(int4*)A(0x66b0c4)||!(o=(*(int4***)A(0x66b0c0))[a]))return -1;
+  c=((int4**)*o)[-1]; if(!c||!c[3])return -1; t=(char*)c[3]+8; for(k=0;k<8;k++)if(t[k]!=".?AVGoal"[k])return -1; t+=8;
+  for(i=0;i<7;i++){ for(k=0;NAME[i][k]&&NAME[i][k]==t[k];k++); if(!NAME[i][k]&&t[k]=='@')return i; } return -1;
+}
+/* an open music box: in 2002 it was asked for only in the first seconds of a song, and then almost never.  Here whoever has nothing better to do comes and
+   dances, dogz as well as catz (the box brings steps for both along) */
+static void music(int4 **ps,int4 n)
+{
+  static int4 rest[16][2]; static uint4 seed=77; int4 i,k,g=-1,box=0,*p; for(i=0;i<16;i++)if(rest[i][1]>0)rest[i][1]-=40; if(!n||dlx_desk)return;
+  for(i=0;i<*(int4*)A(0x66a860)&&!box;i++){ int4 *t=(*(int4***)A(0x66a85c))[i],*c; const char *z,*w="Sprite_MBox"; if(!t||*(int2*)((char*)t+0x3694)<100||*(int2*)((char*)t+0x3694)>999||t[0xed9]!=*(int4*)A(0x66a820)||t==*(int4**)A(0x66a094)||*(uint1*)((char*)t+0x136))continue;
+    c=((int4**)*t)[-1]; if(!c||!c[3])continue; z=(char*)c[3]+12; for(k=0;w[k]&&z[k]==w[k];k++); if(!w[k]&&*((char*)t+0x3c74))box=(int4)t; }
+  if(!box)return; for(i=0;i<*(int4*)A(0x66b0c4)&&g<0;i++)if(i>=100&&brought(i)==2)g=i; if(g<0)return;
+  for(i=0;i<n;i++){ int4 id,s,q=-1; extern int4 __cdecl dlx_pet_leaving(int4); extern void __cdecl dlx_wish_on(int4*,int4,int4,int4); extern int4 __cdecl dlx_goal(int4*); extern bool __thiscall PetSprite__GetIsNewborn(int4*),PetSprite__GetIsInfant(int4*); p=ps[i]; id=*(int2*)((char*)p+0x3694); s=p[0xf41];
+    seed=seed*1664525u+1013904223u; if((seed>>16)%100>=22)continue; if(dlx_goal(p)==g||dlx_pet_leaving(id)||s==9||s>=13&&s<=16||s==37||s==38||s==52||s==53||p[0x125a]||(int2)p[0x1240]!=-1||PetSprite__AreWeAsleep(p)||PetSprite__GetIsNewborn(p)||PetSprite__GetIsInfant(p)||dlx_pond_wet(p))continue;
+    { extern int4 dlx_pond_busy(int4*); if(dlx_pond_busy(p))continue; }
+    for(k=0;k<16;k++)if(rest[k][0]==id)q=k; if(q<0)for(k=0;k<16&&q<0;k++)if(rest[k][1]<=0)q=k; if(q<0||rest[q][0]==id&&rest[q][1]>0)continue; rest[q][0]=id;rest[q][1]=500; dlx_wish_on(p,g,0x63,box); { int4 *m=(int4*)p[0xf54]; if(dlx_goal(p)==g)((int4*)m[5])[0xe]=0x4b; }      /* once it dances, anything that matters more may come between */ }
+}
 static void looks(int4 *p,Eye *e)
 {
-  int4 *m=(int4*)p[0xf54],*g=m?(int4*)m[5]:0,a=g?g[1]:-1,b=g?g[0x11]:-1,s=p[0xf41],i; dlx_award_by(e->id);
+  int4 *m=(int4*)p[0xf54],*g=m?(int4*)m[5]:0,a=g?g[1]:-1,b=g?g[0x11]:-1,s=p[0xf41],i,n; dlx_award_by(e->id);
   if(a!=e->goal){e->goal=a;e->g=0;} if(b!=e->plan){e->plan=b;e->p=0;}
   if(s!=e->state){ if(s==9&&e->asleep>40)dlx_award(A_WAKE,1); if(s==38){dlx_award(A_TREAT1,1);dlx_award(A_TREAT50,1);} if(s==37&&e->state!=37){dlx_award(A_MEAL1,1);dlx_award(A_MEAL50,1);} e->state=s;e->s=0; }
   if(a==18&&e->g==0){dlx_award(A_DRESS1,1);dlx_award(A_DRESS25,1);}
@@ -320,7 +341,8 @@ static void looks(int4 *p,Eye *e)
   e->g++;e->p++;e->s++; e->asleep=PetSprite__AreWeAsleep(p)&&s!=9?e->asleep+1:0;
   if(s==9&&e->s==100)dlx_award(A_CARRY,1); if(s==52||s==53){ static int4 stroked; if(++stroked%20==0){dlx_award(A_PET1,1);dlx_award(A_PET10M,1);} }
   if(a==67||s==66)dlx_award(A_PAINT,1);
-  for(i=B0;i<N;i++){ const Def *d=DEF+i; if(S.when[i]||d->kind=='G'&&d->code==26&&roomno()!=6)continue;   /* (they wander like that in other places, too) */ if(d->kind=='C'?e->chew==d->hold:d->kind=='S'?s==d->code&&e->s==d->hold:s==9||s>=13&&s<=16?0:d->kind=='G'?a==d->code&&e->g==d->hold:b==d->code&&e->p==d->hold){ int4 k; if(d->group==PALS)for(k=0;k<16;k++)if(eye+k!=e&&eye[k].id&&(d->kind=='S'?eye[k].state==d->code:d->kind=='G'?eye[k].goal==d->code:eye[k].plan==d->code))also(eye[k].id); dlx_award(i,1); dlx_award_by(e->id); } }
+  n=a>=100?brought(a):-1;
+  for(i=B0;i<N;i++){ const Def *d=DEF+i; if(S.when[i]||d->kind=='G'&&d->code==26&&roomno()!=6)continue;   /* (they wander like that in other places, too) */ if(d->kind=='C'?e->chew==d->hold:d->kind=='S'?s==d->code&&e->s==d->hold:s==9||s>=13&&s<=16?0:d->kind=='G'?a==d->code&&e->g==d->hold:d->kind=='N'?n==d->code&&e->g==d->hold:b==d->code&&e->p==d->hold){ int4 k; if(d->group==PALS)for(k=0;k<16;k++)if(eye+k!=e&&eye[k].id&&(d->kind=='S'?eye[k].state==d->code:d->kind=='G'?eye[k].goal==d->code:eye[k].plan==d->code))also(eye[k].id); dlx_award(i,1); dlx_award_by(e->id); } }
 }
 static void brushing(int4 *p)
 { static int4 n,wait; int4 *t=*(int4**)A(0x66a094); if(S.when[A_BRUSH]||!t||!RTDynamicCast(t,0,A(0x63bf48),A(0x645718),0)){n=0;return;}
@@ -355,6 +377,7 @@ void __cdecl dlx_award_tick(void)                                      /* with e
   if(n){ everybody(); dlx_award(A_OUT,1); if(S.n[A_EIGHT]<n)dlx_award_to(A_EIGHT,n); nobody(); if(zz){ for(i=0;i<16;i++)if(eye[i].id&&eye[i].asleep>40)also(eye[i].id); dlx_award_to(A_SLEEP3,zz);dlx_award_to(A_SLEEP6,zz); nobody();}
     if(n>=2&&!S.when[A_SPIN8]&&step%5==0){ for(i=0;i<16;i++)if(eye[i].id&&eye[i].goal!=43&&eye[i].goal!=25&&eye[i].goal>=0&&eye[i].g>10){ for(k=0,zz=0;k<16;k++)zz+=eye[k].id&&eye[k].goal==eye[i].goal; if(zz>sync)sync=zz; } if(sync>=2){ everybody(); dlx_award_to(A_SPIN8,sync); nobody(); } } }
   if(step%20==0)room(n);
+  if(step%40==7)music(ps,n);
   if(step%100==30){ family(); fishes(); { extern void __cdecl dlx_inv_counts(void); dlx_inv_counts(); }
     for(i=B0,k=0;i<N;i++)k+=S.when[i]!=0; dlx_award_to(A_BEH25,k);dlx_award_to(A_BEH50,k); dlx_award_to(A_LIFE,total(-1,0)); }
   if(fresh>0&&!--fresh){ dirty=1; if(quiet){ char t[80]; PF(t,(int4)(quiet==1?"You already have %d achievement":"You already have %d achievements"),quiet); dlx_notice(t); } }

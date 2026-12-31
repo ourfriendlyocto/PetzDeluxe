@@ -198,8 +198,8 @@ int4 __thiscall XBallzData__GetRawFramePtr(int4 *this, int4 a1)
             }
           }
         }
-        else if (*(int2 *)(piStack_20 + 1) == 0xf) {
-          iVar4 = ((int4(__attribute__((cdecl))*)(int4,int4,int4))(*(int4*)A(0x5a7360)))((int4)((int4)piStack_20 + 6),(int4)(A(0x63fcc8)),(int4)(0x4e));
+        else if (*(int2 *)(piStack_20 + 1) == 0xf || *(int2 *)(piStack_20 + 1) == 0xe) {   /* DELUXE: 14 = the Music Box for dogz */
+          iVar4 = *(int2 *)(piStack_20 + 1) == 0xe ? 0 : ((int4(__attribute__((cdecl))*)(int4,int4,int4))(*(int4*)A(0x5a7360)))((int4)((int4)piStack_20 + 6),(int4)(A(0x63fcc8)),(int4)(0x4e));
           if (iVar4 == 0) {
             xStack_8 = 0xffffffff;
             XBallzData__ModifyRawBallzData(piStack_18,(int4)piVar5);
