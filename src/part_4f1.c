@@ -225,7 +225,7 @@ int4 __thiscall sub_4f13f0(int4 *this, int4 a1, int4 a2)
   iVar4 = ((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(iVar4 + 500))))((int4)(this),(int4)(piVar3),(int4)(iVar12));
   iVar4 = CONCAT31((unkint3)((uint4)iVar4 >> 8),*(char *)((int4)this + 0x3c6d));
   if ((*(char *)((int4)this + 0x3c6d) != '\0') && ((char)this[0xf1f] == '\0')) {
-    iVar4 = this[0xf21];
+    iVar4 = 0;                     /* DELUXE: no flakes as things any more, deluxe_weather.c paints them (was this[0xf21]) */
     iStack_44c = 0;
     if (0 < iVar4) {
       do {

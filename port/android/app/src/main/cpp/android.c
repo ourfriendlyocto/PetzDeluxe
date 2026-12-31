@@ -9,17 +9,28 @@
 #include <time.h>
 #include "plat.h"
 static pthread_mutex_t mw=PTHREAD_MUTEX_INITIALIZER,me=PTHREAD_MUTEX_INITIALIZER,ma=PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t awake=PTHREAD_COND_INITIALIZER;
-static ANativeWindow *win; static int W=1280,H=720,paused; static uint32_t *last; static int lw,lh; static FILE *lf;
+static ANativeWindow *win; static int W=1280,H=720,paused; static FILE *lf;
 static long now(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1000+t.tv_nsec/1000000; }
 void plat_log(const char *f,...){ char b[1200]; va_list a; va_start(a,f); vsnprintf(b,sizeof b,f,a); va_end(a); __android_log_write(ANDROID_LOG_INFO,"PetzDeluxe",b); if(lf){ fprintf(lf,"%s\n",b); fflush(lf); } }
-static void show(void)                                                  /* with mw held */
-{ ANativeWindow_Buffer b; int x,y; if(!win||!last)return; ANativeWindow_setBuffersGeometry(win,lw,lh,WINDOW_FORMAT_RGBX_8888); if(ANativeWindow_lock(win,&b,0))return;
-  for(y=0;y<lh&&y<b.height;y++){ uint32_t *d=(uint32_t*)b.bits+(size_t)y*b.stride,*s=last+(size_t)y*lw; int n=lw<b.width?lw:b.width; for(x=0;x<n;x++){ uint32_t v=s[x]; d[x]=0xff000000|(v&0xff00)|(v>>16&255)|(v&255)<<16; } } ANativeWindow_unlockAndPost(win); }
-void plat_present(uint32_t *px,int w,int h){ pthread_mutex_lock(&mw); if(w!=lw||h!=lh||!last){ free(last); last=malloc((size_t)w*h*4); lw=w;lh=h; } memcpy(last,px,(size_t)w*h*4); show(); pthread_mutex_unlock(&mw); }
+/* the finished picture is handed over; another thread brings it to the screen, with the weather over it.  So the game never waits for the
+   screen, and rain falls smoothly even while the game itself is busy. */
+extern int sky_on(void); extern void sky_paint(uint32_t*,int,int,int,unsigned,int);
+static pthread_mutex_t mp=PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t cw=PTHREAD_COND_INITIALIZER; typedef struct { uint32_t *px; int w,h,room; } Pic; static Pic back_,pend_,front_; static int fresh,again,shower;
+static void swapp(Pic *a,Pic *b){ Pic t=*a; *a=*b; *b=t; }
+static void show(ANativeWindow *z)
+{ ANativeWindow_Buffer b; int x,y,wet=sky_on(); Pic *p=&front_; if(!p->px)return; ANativeWindow_setBuffersGeometry(z,p->w,p->h,WINDOW_FORMAT_RGBX_8888); if(ANativeWindow_lock(z,&b,0))return;
+  for(y=0;y<p->h&&y<b.height;y++){ uint32_t *d=(uint32_t*)b.bits+(size_t)y*b.stride,*s=p->px+(size_t)y*p->w; int n=p->w<b.width?p->w:b.width; for(x=0;x<n;x++){ uint32_t v=s[x]; d[x]=(v&0xff00ff00)|(v>>16&255)|(v&255)<<16; } }
+  if(wet)sky_paint((uint32_t*)b.bits,b.stride,p->w<b.width?p->w:b.width,p->h<b.height?p->h:b.height,(unsigned)now(),1); ANativeWindow_unlockAndPost(z); }
+static void *shows(void *u)
+{ for(;;){ ANativeWindow *z; pthread_mutex_lock(&mw); while(!fresh&&!again){ if(win&&front_.px&&!paused&&sky_on()){ struct timespec t; clock_gettime(CLOCK_REALTIME,&t); t.tv_nsec+=12000000; if(t.tv_nsec>999999999){ t.tv_nsec-=1000000000; t.tv_sec++; } if(pthread_cond_timedwait(&cw,&mw,&t))break; } else pthread_cond_wait(&cw,&mw); }
+    if(fresh)swapp(&pend_,&front_); fresh=again=0; pthread_mutex_unlock(&mw); pthread_mutex_lock(&mp); z=win; if(z)show(z); pthread_mutex_unlock(&mp); if(!z&&!fresh){ struct timespec t={0,8000000}; nanosleep(&t,0); } } return 0; }
+void plat_present(uint32_t *px,int w,int h)
+{ pthread_t t; if(back_.room<w*h){ free(back_.px); back_.px=malloc((size_t)w*h*4); back_.room=back_.px?w*h:0; if(!back_.px)return; } back_.w=w;back_.h=h; memcpy(back_.px,px,(size_t)w*h*4);
+  pthread_mutex_lock(&mw); swapp(&back_,&pend_); fresh=1; if(!shower)shower=!pthread_create(&t,0,shows,0); pthread_cond_signal(&cw); pthread_mutex_unlock(&mw); }
 void plat_size(int *wh){ wh[0]=W;wh[1]=H; }
 /* what only Java can do: the place beside the buttons, files for the player, files of the phone */
 static JNIEnv *game; static jclass java; static int cornerxy; static char got[300]; static int state;
-int plat_ask(int what){ return what==0?cornerxy:what==1?1:0; }
+int plat_ask(int what){ return what==0?cornerxy:what==1||what==2?1:0; }
 static void tell(const char *how,const char *text){ jmethodID m; jstring s; if(!game)return; m=(*game)->GetStaticMethodID(game,java,how,"(Ljava/lang/String;)V"); if(!m){ (*game)->ExceptionClear(game); return; } s=(*game)->NewStringUTF(game,text); if(s)(*game)->CallStaticVoidMethod(game,java,m,s); if((*game)->ExceptionCheck(game))(*game)->ExceptionClear(game); if(s)(*game)->DeleteLocalRef(game,s); }
 void plat_saved(const char *path){ tell("saved",path); } void plat_pick(const char *kinds){ pthread_mutex_lock(&me); state=0; pthread_mutex_unlock(&me); tell("pick",kinds); }
 int plat_picked(char *o,int room){ int r; pthread_mutex_lock(&me); r=state; if(r==2)snprintf(o,room,"%s",got); if(r)state=0; pthread_mutex_unlock(&me); return r; }
@@ -39,8 +50,8 @@ J(jint,run)(JNIEnv *v,jclass c,jstring g,jstring s,jstring u,jint w,jint h)
 { const char *a=(*v)->GetStringUTFChars(v,g,0),*b=(*v)->GetStringUTFChars(v,s,0),*d=(*v)->GetStringUTFChars(v,u,0); char p[1200]; W=w;H=h; snprintf(p,sizeof p,"%s/port log.txt",d); lf=fopen(p,"w"); plat_log("window %d x %d",w,h); game=v; java=c; return host_run(a,b,d,"Petz 5.exe"); }
 J(void,corner)(JNIEnv *v,jclass c,jint x,jint y){ cornerxy=x<<16|(y&0xffff); }
 J(void,picked)(JNIEnv *v,jclass c,jstring n){ const char *t=(*v)->GetStringUTFChars(v,n,0); pthread_mutex_lock(&me); snprintf(got,sizeof got,"%s",t); state=got[0]?2:1; pthread_mutex_unlock(&me); (*v)->ReleaseStringUTFChars(v,n,t); }
-J(void,surface)(JNIEnv *v,jclass c,jobject s){ pthread_mutex_lock(&mw); if(win){ ANativeWindow_release(win); win=0; } if(s){ win=ANativeWindow_fromSurface(v,s); show(); } pthread_mutex_unlock(&mw); }
+J(void,surface)(JNIEnv *v,jclass c,jobject s){ pthread_mutex_lock(&mp); pthread_mutex_lock(&mw); if(win){ ANativeWindow_release(win); win=0; } if(s){ win=ANativeWindow_fromSurface(v,s); again=1; } pthread_cond_signal(&cw); pthread_mutex_unlock(&mw); pthread_mutex_unlock(&mp); }
 J(void,event)(JNIEnv *v,jclass c,jint t,jint a,jint b,jint d){ if(t==8){ if(a==W&&b==H)return; W=a;H=b; } add(t,a,b,d); }
-J(void,pause)(JNIEnv *v,jclass c,jboolean on){ if(on==paused)return; if(on)add(10,0,0,0); pthread_mutex_lock(&me); paused=on; pthread_cond_broadcast(&awake); pthread_mutex_unlock(&me); if(!on)add(11,0,0,0); }
+J(void,pause)(JNIEnv *v,jclass c,jboolean on){ if(on==paused)return; if(on)add(10,0,0,0); pthread_mutex_lock(&me); paused=on; pthread_cond_broadcast(&awake); pthread_cond_signal(&cw); pthread_mutex_unlock(&me); if(!on)add(11,0,0,0); }
 J(void,sound)(JNIEnv *v,jclass c,jshortArray o,jint frames)
 { static int16_t t[4096]; int i,n=frames>2048?2048:frames; pthread_mutex_lock(&ma); for(i=0;i<n;i++){ if(ro!=ri){ unsigned k=ro++%RING; t[i*2]=ring[k*2];t[i*2+1]=ring[k*2+1]; } else t[i*2]=t[i*2+1]=0; } pthread_mutex_unlock(&ma); (*v)->SetShortArrayRegion(v,o,0,n*2,t); }

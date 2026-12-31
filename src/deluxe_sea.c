@@ -16,7 +16,7 @@ static void prepare(void){
   for(i=0;i<65536;i++){ int v=(f[i]/15-128)*19/10+128; N[i]=v<0?0:v>255?255:v; }
 }
 /* where the sand ends on average; x = 0..1919 */
-int4 dlx_sea_edge(int4 x){ int c=(x-960)/8; return 526+c*c/620; }
+int4 dlx_sea_edge(int4 x){ int c=(x-960)/8; return 574+c*c/620; }     /* from here on it is wet; for SHALLOW dots petz can still walk (deluxe_scene.c shore) */
 static int mixc(int a,int b,int n){return a+(b-a)*n/256;}
 int4 dlx_sea_new;
 void __cdecl dlx_sea(uint1 *out,const uint1 *land,int4 t,int4 light,int4 from,int4 to)
@@ -33,7 +33,7 @@ void __cdecl dlx_sea(uint1 *out,const uint1 *land,int4 t,int4 light,int4 from,in
   for(y=488;y<768;y++){
     uint1 *o=out+((767-y)*SW+from)*3; const uint1 *s=land+((767-y)*SW+from)*3;
     for(x=from;x<to;x++,o+=3,s+=3){
-      int d=y-edge[x],r=s[2],g=s[1],b=s[0];
+      int d0=y-edge[x],d=d0>0?d0*4/3:d0,r=s[2],g=s[1],b=s[0];
       if(d<0){                                                          /* wet sand, up to where the last waves came */
         int w=y-(dlx_sea_edge(x)-24)+(N[(y&255)*256+(x&255)]-128)/14; if(w>0){ int k=w>14?74:w*74/14; r=r*(256-k)/256;g=g*(256-k*7/8)/256;b=b*(256-k/2)/256; if(d>-5){r+=16;g+=18;b+=20;} }
       }else{
@@ -48,7 +48,7 @@ void __cdecl dlx_sea(uint1 *out,const uint1 *land,int4 t,int4 light,int4 from,in
           else if(p<34){ int f=(34-p)*4*(d>210?120:256)/256; R=mixc(R,6,f*3/4);G=mixc(G,64,f*3/4);B=mixc(B,120,f*3/4); }
           else if(p>72){ int f=(p-72)*5; R=mixc(R,150,f);G=mixc(G,222,f);B=mixc(B,226,f); }
           if(p>=9&&p<30&&n1>186-(int)(p<18)*24){ int f=170*q/256*(30-p)/21; R=mixc(R,236,f);G=mixc(G,247,f);B=mixc(B,248,f); } }
-        a=120+d*4; if(a>256)a=256; R=mixc(r,R,a);G=mixc(g,G,a);B=mixc(b,B,a);
+        a=64+d0*2; if(a>256)a=256;                          /* the sand shines through where it is shallow */ R=mixc(r,R,a);G=mixc(g,G,a);B=mixc(b,B,a);
         { int rim=4+N[((t/3)&255)*256+((x*2)&255)]/26; if(d<rim){ int f=d<2?190:250; R=mixc(R,250,f);G=mixc(G,252,f);B=mixc(B,250,f); }
           else if(d<30&&n1>150+d*2){ R=mixc(R,240,170);G=mixc(G,248,170);B=mixc(B,248,170); } }          /* lace behind the rim */
         r=R*light/256;g=G*light/256;b=B*light/256;

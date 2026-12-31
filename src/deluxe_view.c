@@ -65,7 +65,7 @@ extern void __cdecl dlx_hd_draw(uint4 *s,uint4 *o,int4 dw,int4 dh,int4 X0,int4 Y
 static void lay_at(void); static float Lx,Ly,Lu; static int4 mainw(void); static uint4 *opx;
 /* phone: the case and the lists have a size of their own, they are laid over the finished picture */
 static void over(int4 X0,int4 Y0,int4 X1,int4 Y1)
-{
+{ { int4 z[6]={(int4)opx,dw,X0,Y0,X1,Y1}; dlx_native(34,z,0,0,0); }
   int4 r[4]; float a,b,z,kx=(float)dw/dlx_w,ky=(float)dh/dlx_h; const uint4 *c; if(!dlx_phone||dlx_desk)return;
   if(dlx_case_at(&a,&b,&z,r)&&(c=dlx_case_board(r))){ int4 q[14]={(int4)opx,dw,X0,Y0,X1,Y1,(int4)c,r[2]-r[0],r[2]-r[0],r[3]-r[1],(int4)((a+r[0]*z)*kx*65536),(int4)((b+r[1]*z)*ky*65536),(int4)(z*ky*65536),1}; dlx_native(8,q,0,0,0); }
   if(lon&&lpx){ int4 q[14]={(int4)opx,dw,X0,Y0,X1,Y1,(int4)lpx,dlx_w,dlx_w,dlx_h,(int4)(Lx*kx*65536),(int4)(Ly*ky*65536),(int4)(Lu*ky*65536),0}; dlx_native(8,q,0,0,0); }
@@ -98,11 +98,12 @@ static void scale(int4 x0,int4 y0,int4 x1,int4 y1)  /* part of the frame -> the 
 }
 int4 __cdecl dlx_layer(void);
 static void compose(int4 x0,int4 y0,int4 x1,int4 y1)                /* frame, with the layer over it */
-{ int4 x,y,nm=dlx_names_any(),ds=dlx_desk; extern int4 __cdecl dlx_areas_on(void); extern void __cdecl dlx_areas_draw(uint4*,int4,int4,int4,int4); if(!dlx_pond_open&&!dlx_has_mount()&&(!lon||dlx_phone)&&!nm&&!ds&&(!dlx_showfps||dlx_phone)&&!dlx_areas_on()){spx=fpx;return;} if(!cdc)dlx_layer(); if(spx!=cpx){spx=cpx;x0=y0=0;x1=dlx_w;y1=dlx_h;} x0-=2;y0-=2;x1+=2;y1+=2; if(x0<0)x0=0;if(y0<0)y0=0;if(x1>dlx_w)x1=dlx_w;if(y1>dlx_h)y1=dlx_h;
+{ int4 x,y,nm=dlx_names_any(),ds=dlx_desk; extern int4 __cdecl dlx_areas_on(void); extern void __cdecl dlx_areas_draw(uint4*,int4,int4,int4,int4); extern int4 __cdecl dlx_falls(void); extern void __cdecl dlx_weather_paint(uint4*,int4,int4); extern int4 dlx_scene; extern int4 __cdecl dlx_drawing(void); int4 fall=!dlx_phone&&!dlx_scene&&dlx_drawing()&&dlx_falls(); if(!fall&&!dlx_pond_open&&!dlx_has_mount()&&(!lon||dlx_phone)&&!nm&&!ds&&(!dlx_showfps||dlx_phone)&&!dlx_areas_on()){spx=fpx;return;} if(!cdc)dlx_layer(); if(fall){x0=y0=0;x1=dlx_w;y1=dlx_h;} if(spx!=cpx){spx=cpx;x0=y0=0;x1=dlx_w;y1=dlx_h;} x0-=2;y0-=2;x1+=2;y1+=2; if(x0<0)x0=0;if(y0<0)y0=0;if(x1>dlx_w)x1=dlx_w;if(y1>dlx_h)y1=dlx_h;
   for(y=y0;y<y1;y++){ uint4 *f=fpx+y*dlx_w,*c=cpx+y*dlx_w; if(ds)for(x=x0;x<x1;x++){uint4 v=f[x]&0xffffff;c[x]=v==KEY?0:v|0xff000000;}else if(x1>x0)__builtin_memcpy(c+x0,f+x0,(x1-x0)*4); }
   if(dlx_pond_open)dlx_pond_draw(cpx,x0,y0,x1,y1);
   if(dlx_has_mount())dlx_draw_mounts(cpx,x0,y0,x1,y1);
   if(dlx_areas_on())dlx_areas_draw(cpx,x0,y0,x1,y1);
+  if(fall)dlx_weather_paint(cpx,dlx_w,dlx_h);
   if(nm)dlx_names_draw(cpx,x0,y0,x1,y1);
   if(lon&&!(gpuok&&!ds)&&!(dlx_phone&&!ds))for(y=y0;y<y1;y++){ uint4 *l=lpx+y*dlx_w,*c=cpx+y*dlx_w; for(x=x0;x<x1;x++)if((l[x]&0xffffff)!=KEY)c[x]=l[x]|0xff000000; }
   if(dlx_showfps&&!(dlx_phone&&!ds))dlx_fps_draw(cpx,x0,y0,x1,y1); }

@@ -83,7 +83,7 @@ final class Widgets {
 
     /** a pet as the game drew it: width, height, dots */
     static Bitmap portrait(Context c, Pet p) {
-        File f = new File(folder(c), p.key + ".pic");
+        File f = new File(folder(c), p.key + "f.pic");
         long n = f.length();
         if (n < 12 || n > 4000000) return null;
         byte[] b = new byte[(int) n];

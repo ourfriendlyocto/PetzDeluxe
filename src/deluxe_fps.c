@@ -63,14 +63,15 @@ static E *find(E *t,int4 n,int4 *s,int4 hint){int4 i,k;if(hint<n&&t[hint].s==s)r
 static void draw(int4 t); static int4 told;
 
 /* may the step leave the drawing to us? */
+/* phone: a place does not grow bright slowly when it is entered.  The old painter did that, with the case in the size of 2002, and slowly */
 int4 __cdecl dlx_smooth(int4 *st,int4 *list)
-{ extern int4 dlx_settings_open;
+{ extern int4 dlx_settings_open,dlx_phone;
   /* The modal settings loop has no intermediate frames. Use the
      original per-step renderer until the main message loop resumes. */
   setup();
 
   extern int4 __cdecl dlx_isfake(int4);
-  if(dlx_settings_open&&!dlx_isfake(dlx_settings_open)||!RATE[rate]||!dlx_on()||!st[2]||!st[3]||(char)st[0x2d]||st[0x2e]!=0x3f800000||!o_getmsg||*(int4*)A(0x6443bc)!=0x3f800000){ { extern int4 dlx_scene; extern void __cdecl dlx_scene_leave(int4); if(dlx_scene)dlx_scene_leave(1); } if(active)drop(); return 0; } return 1; }
+  if(dlx_settings_open&&!dlx_isfake(dlx_settings_open)||!RATE[rate]||!dlx_on()||!st[2]||!st[3]||(char)st[0x2d]||st[0x2e]!=0x3f800000&&!dlx_phone||!o_getmsg||*(int4*)A(0x6443bc)!=0x3f800000&&!dlx_phone){ { extern int4 dlx_scene; extern void __cdecl dlx_scene_leave(int4); if(dlx_scene)dlx_scene_leave(1); } if(active)drop(); return 0; } return 1; }
 /* DELUXE: the mole board, grid, marks and controller share a fixed
    origin. Their changing animation bounds aren't independent motion.
    Use the current pose for this group while still blending other sprites. */
@@ -323,9 +324,11 @@ static int4 scene(int4 t)
   if(dlx_hd_late()||ngr){ int4 t2=us(); room(back,all||hd!=hdwas,hd); lap(2,t2); } hdwas=hd; ngr=0;
   dlx_gs_begin((void*(__cdecl*)(int))sub_463ff0); dlx_gs_quad(-1,0,0,dlx_w,dlx_h,0,0,dlx_w,dlx_h,1);
   if(hd)for(i=0;i<16;i++)for(k=0;k<40;k++)if(dlx_hd_low[i][k]){ int4 b=k; while(k<40&&dlx_hd_low[i][k])k++; { float x0=b*GT-448+GX,x1=k*GT-448+GX,y0=i*GT+GY,y1=y0+GT; if(x0<0)x0=0; if(x1>dlx_w)x1=dlx_w; if(y1>dlx_h)y1=dlx_h; if(x0<x1&&y0<y1)dlx_gs_low(x0,y0,x1,y1); } }
+  { extern void __cdecl dlx_weather_lost(void); if(ready==2)dlx_weather_lost(); } int4 wet=0;
   int4 lamps=0,lit=dlx_light_begin(GX,GY),cr[4]={0,0,0,0}; if(lit){ if(ready==2)dlx_light_lost(); for(i=0;i<nn;i++)if(!now[i].ball&&!now[i].carried)dlx_light_thing(now[i].s,now[i].shown||1?Q[i]:now[i].r); }
   for(i=0;i<nn;i++)if(now[i].ball||now[i].carried)for(k=0;k<4;k++){now[i].sv[k]=now[i].s[0x50+k];now[i].s[0x50+k]=Q[i][k];}      /* only while it is drawn.  Where it really is may have changed since the step: that is kept */
   for(i=0;i<nn;i++){ extern int dlx_skip_scenery(int4*); E *n=&now[i]; int4 *q=Q[i],*port=(int4*)stage[3]; if(n->carried||dlx_skip_scenery(n->s))continue;
+    { extern void __cdecl dlx_weather_scene(void); int4 id=*(int2*)((char*)n->s+0x3694); if(!wet&&!n->ball&&id>=1000&&id<1005){ wet=1; dlx_weather_scene(); } }
     if(lit){ int4 id=*(int2*)((char*)n->s+0x3694),ui=!n->ball&&id>=1000&&id<1005,mine=n->ball||id<1000;     /* petz and toyz get light; the case, the pointer and words do not, and the lamps shine just before the first of them */
       if(ui&&!lamps){lamps=1;dlx_light_shine();} if(ui&&id==1000)for(k=0;k<4;k++)cr[k]=q[k];
       if(!mine||lamps&&!n->ball&&(q[0]+q[2])/2>cr[0]&&(q[0]+q[2])/2<cr[2]&&(q[1]+q[3])/2>cr[1]&&(q[1]+q[3])/2<cr[3])dlx_light_none(); else dlx_light_at((q[0]+q[2])*.5f,n->ball?q[3]-10:(q[1]+q[3])*.5f,lamps); }
@@ -341,6 +344,7 @@ static int4 scene(int4 t)
       { extern int4 dlx_hd_frame(int4*,int4*,uint4**,int4*); uint4 *px; int4 f[4],v; static struct {int4 *s,v;} seen[14]; if((v=dlx_hd_frame(n->s,f,&px,&e))!=0){ int j=(int)v-1; j=j<0?0:j%14; if(seen[j].s!=n->s||seen[j].v!=e||all){seen[j].s=n->s;seen[j].v=e;dlx_gs_image(NPIC+j,px,(f[2]-f[0])*4,(f[2]-f[0])*4,(f[3]-f[1])*4);}
           dlx_gs_quad(NPIC+j,f[0]+dx+GX,f[1]+dy+GY,f[2]+dx+GX,f[3]+dy+GY,0,0,(f[2]-f[0])*4,(f[3]-f[1])*4,1); } }
     } }
+  if(!wet){ extern void __cdecl dlx_weather_scene(void); dlx_weather_scene(); }
   if(lit){ if(!lamps)dlx_light_shine(); dlx_light_none(); }
   if(told){told=0;dlx_mark(0,0,124,26);}
   for(i=0;i<nn;i++){ E *n=&now[i]; for(k=0;k<4;k++){if(n->ball||n->carried)n->s[0x50+k]=n->sv[k];n->d[k]=Q[i][k];} n->shown=1; n->dirty=0; }
@@ -408,11 +412,11 @@ uint4 *__cdecl dlx_shoot(int4 rm,int4 *W,int4 *H_)
 volatile int4 dlx_phase;                                              /* for measuring (port/host, SAMPLE): 0 the game thinks, 1 it draws, 2 a pet */
 /* ---- phone, many petz: they take turns.  Every pet keeps the picture of itself; each time some are painted anew, the others are moved to
    where they are now.  A pet is still painted several times a second, but not all of them for every single picture. ---- */
-#define NTURN 12
+#define NTURN 20
 #define TKEY 0xfe01fd
 static struct { int4 *s; uint4 *px; int4 room,w,h,dx,dy,age,put,last[4]; } T[NTURN]; static signed char turnof[MAXE]; static int4 nturn;
 static int4 tnative(int4 dst,int4 st,uint4 *src,int4 sw,int4 w,int4 h){ extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 q[7]={dst,st,(int4)src,sw,w,h,TKEY}; return dlx_native(29,q,0,0,0); }
-static int4 tpet(int4 i){ E *e=&now[i]; return e->ball&&!e->carried&&!e->held&&!(kon&&e->kase)&&e->shown&&drawer(e->s)==(int4)PetSprite__Draw; }
+static int4 tpet(int4 i){ E *e=&now[i]; return e->ball&&!e->carried&&!e->held&&!(kon&&e->kase)&&e->shown; }
 static void turns(int4 t,int4 hx,int4 hy)
 {
   extern int4 dlx_pond_open,dlx_pet_reach(int4*); int4 i,j,k,n=0,left,g=Get_ShlGlobals(),*port=(int4*)stage[3],st=port[7]; uint1 *bits; (void)g; nturn=0; if(!dlx_phone||cpu||dlx_desk||dlx_photo||shooting)return;
@@ -490,6 +494,8 @@ static void draw_(int4 t)
     }
   }
   if(cpu){ int4 *w=(int4*)(Get_ShlGlobals()+0x2ac); nR=1; for(k=0;k<4;k++)R[0][k]=w[k]; }
+  { extern int4 __cdecl dlx_weather_tell(void); int4 k=dlx_weather_tell(); (void)k; }
+  { extern int4 __cdecl dlx_falls(void); if(!dlx_phone&&dlx_falls()){ told=1; if(!dlx_scene)region((int4*)(Get_ShlGlobals()+0x2ac)); } }
   { int4 c=0; if(kon)for(i=0;i<nn;i++)c|=now[i].kase&&now[i].kd; if(!nR&&!told&&!newscene&&!c)return; }
   if(!cpu&&scene(t))return;
   if(!cpu&&dlx_scene){ int4 *w=(int4*)(Get_ShlGlobals()+0x2ac); dlx_scene=0; nR=1; for(k=0;k<4;k++)R[0][k]=w[k]; }
@@ -563,3 +569,4 @@ void __cdecl dlx_fps_draw(uint4 *px,int4 x0,int4 y0,int4 x1,int4 y1)
   for(y=0;y<20;y++)for(x=0;x<16+(n+3+G)*8+6;x++){ int4 sx=X-6+x,sy=Y-5+y; if(sx>=x0&&sx<x1&&sy>=y0&&sy<y1)px[sy*W+sx]=0xff000000|((px[sy*W+sx]>>2)&0x3f3f3f); }
   for(i=0;i<n+3+G;i++)if(i!=n+3)for(y=0;y<10;y++)for(x=0;x<6;x++){ int4 on=i>n+3?GPUL[i-n-4][y/2]:i<n?DG[d[n-1-i]]>>((4-y/2)*3)&7:FPSL[i-n][y/2],sx=X+i*8+x+(i>=n?6:0),sy=Y+y; if((on>>(2-x/2)&1)&&sx>=x0&&sx<x1&&sy>=y0&&sy<y1)px[sy*W+sx]=0xffffffff; }
 }
+int4 __cdecl dlx_drawing(void){ return active; }                            /* 0 = the old painter is at work (a place grows bright) */

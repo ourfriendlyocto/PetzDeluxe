@@ -3857,7 +3857,7 @@ static int dlx_at_rest(int4 *t){
   static struct { int4 *t,x,y; uint4 n; } was[1024]; int k=((uint4)t>>5)*0x9e3779b1u>>22,same=was[k].t==t&&was[k].x==t[0x50]&&was[k].y==t[0x51];
   if(t[0xf04]!=1||t[0xef4]||t[0xef5]||t[0xd9f]||(char)t[0xf05]||*((char*)t+0x3b9d)||t==*(int4**)A(0x66a094))return 0;
   if(!same){ was[k].t=t;was[k].x=t[0x50];was[k].y=t[0x51];was[k].n=0; return 0; }
-  return ++was[k].n>8&&(was[k].n+k)%5;
+  { extern int4 dlx_phone; return ++was[k].n>8&&(was[k].n+k)%(dlx_phone&&was[k].n>40?20:5); }
 }
 void __thiscall AlpoSprite__DoDefaultPhysics(int4 *this, bool a1)
 

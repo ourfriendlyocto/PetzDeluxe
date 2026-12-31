@@ -52,6 +52,7 @@ int4 __cdecl dlx_light_begin(float gx,float gy)
   out=day==1||day==2||day==H_BACKYARD||day==H_BEACH||day==H_SOUTHSEAS||day==H_ADOPTIONCENTER||day==H_SNOWSCENE||day==H_WILDWEST;
   if(day==1||day==2)dlx_hd_sky(!night?0:dlx_pond_sky<2?1:2);
   if(day==1||day==2){ int4 k=dlx_pond_sky; if(night)set(amb,.40f,.47f,.76f,1); if(k==3||k==4||k==2)set(amb,amb[0]*.84f,amb[1]*.87f,amb[2]*.92f,1); if(k==5)set(amb,amb[0]*.66f,amb[1]*.70f,amb[2]*.80f,1); }
+  if(out&&day!=1&&day!=2){ extern int4 __cdecl dlx_falls(void); int4 k=dlx_falls(); if(k==3)set(amb,.90f,.93f,.97f,1); if(k==5)set(amb,.74f,.78f,.87f,1); }
   if(out&&!night&&kind==0&&mode==2){ float a=h*60+m,k=ramp(a,960,1065)+1-ramp(a,365,450); if(k>0)set(amb,amb[0],amb[1]*(1-.13f*k),amb[2]*(1-.30f*k),1); }     /* the sun is low: before 7:30, after 16:00 */
   if(dlx_pond_sky==5&&(out||day==H_FAMILYROOM||day==H_KITCHEN||day==H_SALON||day==H_NURSERY)){ static uint4 at; static int4 gap=9000; uint4 e=t-at; if(!at||e>(uint4)gap+60000){at=t;e=0;gap=5000;} if(e>(uint4)gap){at=t;e=0;gap=11000+t%17000;}   /* one soft flash now and then, never two in a row */
     if(e<900)flash=(e<110?e/110.f:1-ramp(e/1000.f,.11f,.9f))*(out?.50f:.22f); }

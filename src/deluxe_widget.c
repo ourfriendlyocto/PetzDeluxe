@@ -1,6 +1,6 @@
 #include "petz.h"
 /* PETZ DELUXE - what the phone's home screen shows (port/): how every pet is doing and a picture of it.
-   Phone\Widget\petz.txt has a line for each pet, <number>.pic its picture (width, height, dots); the phone's own program reads them (Widgets.java).
+   Phone\Widget\petz.txt has a line for each pet, <number>f.pic its picture from the front (width, height, dots); the phone's own program reads them (Widgets.java).
    Nothing of this happens on a PC. */
 #define IAT(a) (*(int4*)A(a))
 #define VT(o,off) (*(int4*)(*(int4*)(o)+(off)))
@@ -17,9 +17,9 @@ static void place(char *o,const char *n){ SPR((int4)o,(int4)"%s\\Phone",Get_ShlG
 static int4 picture(int4 i,const char *name)
 {
   static uint4 *big,*px; char f[400],n[20]; if(!big){ big=(uint4*)sub_463ff0(PW_*PH_*16); px=(uint4*)sub_463ff0(PW_*PH_*4+16); if(!big||!px){ big=0; return 0; } }
-  { extern int4 dlx_look_saved; int4 ok; dlx_look_drop(); dlx_look_saved=1; ok=dlx_look_open(i)&&dlx_look_draw(big,PW_*2,PH_*2,-28&255,0x1000000); dlx_look_drop(); dlx_look_saved=0; if(!ok)return 0; }
+  { extern int4 __cdecl dlx_look_front(int4,uint4*,int4,int4,uint4); if(!dlx_look_front(i,big,PW_*2,PH_*2,0x1000000))return 0; }
   { int4 q[4]={(int4)big,PW_,PH_,(int4)(px+2)},f_,w; extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); if(!dlx_native(26,q,0,0,0))return 0; px[0]=PW_;px[1]=PH_;
-    SPR((int4)n,(int4)"%08x.pic",key(name)); place(f,n); f_=((F7)K("CreateFileA"))((int4)f,0x40000000,0,0,2,0x80,0); if(f_==-1)return 0; ((F5)K("WriteFile"))(f_,(int4)px,PW_*PH_*4+8,(int4)&w,0); ((F1)K("CloseHandle"))(f_); return w==PW_*PH_*4+8; }
+    SPR((int4)n,(int4)"%08xf.pic",key(name)); place(f,n); f_=((F7)K("CreateFileA"))((int4)f,0x40000000,0,0,2,0x80,0); if(f_==-1)return 0; ((F5)K("WriteFile"))(f_,(int4)px,PW_*PH_*4+8,(int4)&w,0); ((F1)K("CloseHandle"))(f_); return w==PW_*PH_*4+8; }
 }
 static int4 level(int4 *in,int4 k){ int4 b=in[0x9b0/4]+k*0x2c,v=((int4(__thiscall*)(int4))VT(b,0xc))(b); return v<0?0:v>100?100:v; }
 /* how all of them are doing.  Tab between: number, name, breed, food, energy, feels alone, sick, fleas, seconds since somebody played with it, is out */
@@ -37,7 +37,7 @@ void __cdecl dlx_widget_tick(void)
   static struct { uint4 k; int4 at; } had[HAVE]; static int4 last; int4 t=((F0)K("GetTickCount"))(),i,j,k,id,off,best=-1,bw=0; char *nm,*bn=0,f[400],n[20]; if(!dlx_phone)return; if(!last){ last=t; return; }
   if(t-last<15000||dlx_ui_open()||dlx_dlg_open()||*(int4*)(Get_ShlGlobals()+0x550)||*(int4*)A(0x66a094))return; last=t;
   for(i=0;(k=dlx_pet_row(i,&id,&nm,&off));i++){ uint4 q; int4 w,out; if(k<0||off)continue; q=key(nm); out=dlx_pet_sprite(id)!=0; for(j=0;j<HAVE&&had[j].k&&had[j].k!=q;j++); if(j==HAVE)continue;
-    if(!had[j].k){ SPR((int4)n,(int4)"%08x.pic",q); place(f,n); had[j].k=q; had[j].at=((F1)K("GetFileAttributesA"))((int4)f)!=-1?t-600000:0; }
+    if(!had[j].k){ SPR((int4)n,(int4)"%08xf.pic",q); place(f,n); had[j].k=q; had[j].at=((F1)K("GetFileAttributesA"))((int4)f)!=-1?t-600000:0; }
     w=!had[j].at?100:out&&t-had[j].at>1500000?1:0; if(w&&!had[j].at&&out)w++; if(w>bw){ bw=w;best=i;bn=nm; } }
   if(best<0)return; for(j=0;had[j].k!=key(bn);j++); had[j].at=t|1; if(picture(best,bn))dlx_widget_write();
 }

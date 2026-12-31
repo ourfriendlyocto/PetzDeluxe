@@ -238,6 +238,7 @@ void dlx_fish_icon(uint4 *dst,int stride,int id,int x,int y,int w,int h){
 /* DELUXE: water starts below the lawn. Samples are in the full-width
    background's pixels. At 4:3 the visible slice starts at column 448. */
 
+#define SHALLOW 56                                                     /* the Beach: so far petz wade, behind it they swim */
 static int shore(int x){
   if(dlx_pond_open==RIVER){
     static const int2 upper[]={
@@ -246,7 +247,7 @@ static int shore(int x){
     };
     return edgeAt(x,upper);
   }
-  if(dlx_pond_open==OCEAN){ extern int4 dlx_sea_edge(int4); return dlx_sea_edge(clamp(x+448,0,1919))-3; }
+  if(dlx_pond_open==OCEAN){ extern int4 dlx_sea_edge(int4); return dlx_sea_edge(clamp(x+448,0,1919))+SHALLOW; }
   static const int2 edge[]={
     571,555,541,532,522,517,508,507,501,500,495,495,496,
     494,495,498,502,503,511,514,522,530,539,552,565
@@ -623,6 +624,7 @@ static int falling(void){return dlx_pond_sky==RAIN||dlx_pond_sky==SNOW||dlx_pond
 static void drop(int i,int t,int *x,int *y){ int snow=dlx_pond_sky==SNOW; *x=(i*139+t*(snow?1:3))%dlx_w; *y=(i*197+t*(snow?3:12))%768; }
 void dlx_pond_tick(void){
   int4 *area=*(int4**)A(0x66a820);
+  { extern void __cdecl dlx_weather_tick(void); dlx_weather_tick(); } { extern void __cdecl dlx_kitchen_tick(void); dlx_kitchen_tick(); }
   { extern void __cdecl dlx_award_tick(void); dlx_award_tick(); }
   { extern int4 dlx_lay_todo; extern void __cdecl dlx_lay_tick(void); extern void __cdecl dlx_lay_pins(void); dlx_lay_pins(); if(dlx_lay_todo)dlx_lay_tick(); }
   { extern void dlx_debug_aim(void); dlx_debug_aim(); }
@@ -679,7 +681,7 @@ void dlx_pond_tick(void){
 /* how far a thing has to move up or down to lie on land; 0 = it does */
 int4 dlx_ashore(int4 x,int4 half,int4 top,int4 bottom){
   int k,hi=9999,lo=-9999,tall=bottom-top; if(!dlx_pond_open)return 0; if(half>120)half=120;
-  for(k=-half;k<=half;k+=half>8?half/4:4){ int s=shore(x+k); if(onBridge(x+k))continue; if(s<hi)hi=s; if(dlx_pond_open==RIVER&&bankY(x+k,-1)>lo)lo=bankY(x+k,-1); }
+  for(k=-half;k<=half;k+=half>8?half/4:4){ int s=shore(x+k)-(dlx_pond_open==OCEAN?SHALLOW+4:0); if(onBridge(x+k))continue; if(s<hi)hi=s; if(dlx_pond_open==RIVER&&bankY(x+k,-1)>lo)lo=bankY(x+k,-1); }
   if(hi==9999||bottom<=hi-4)return 0;
   if(dlx_pond_open!=RIVER)return hi-6-bottom;
   if(bottom>=lo+(tall<40?tall/2:20))return 0;
@@ -880,6 +882,10 @@ static void layer(void){
   if(drawn==step&&drawnw==dlx_w)return; drawn=step;drawnw=dlx_w;
   if(nub)dlx_flushgdi(); for(int i=0;i<nub;i++)for(int y=ub[i][1];y<ub[i][3];y++)__builtin_memset(buffer+y*1920+ub[i][0],0,(ub[i][2]-ub[i][0])*4);
   nub=0;
+  if(dlx_pond_open==OCEAN)for(int i=0;i<*(int4*)A(0x66a860);i++){          /* who wades: rings around the feet, and the water a little way up the paws */
+    extern int4 *dlx_out_pet(int4); extern int4 dlx_sea_edge(int4); int4 *p=dlx_out_pet(i); int x,y,e,w,t; static struct { int4 *p; int x,y,go; } feet[24]; if(!p||p[0xed9]!=(int4)beachArea||*(uint1*)((char*)p+0x136)||p==*(int4**)A(0x66a094)||dlx_pond_wet(p))continue;
+    x=(p[0x50]+p[0x52])/2;y=p[0x53];w=(p[0x52]-p[0x50])/2; e=dlx_sea_edge(clamp(x+448,0,1919)); if(y<e+5||y>shore(x)+14||w<4)continue; { int k=((uint4)p>>4)%24; if(feet[k].p!=p){feet[k].p=p;feet[k].go=0;} else if(feet[k].x!=x||feet[k].y!=y)feet[k].go=16; else if(feet[k].go)feet[k].go--; feet[k].x=x;feet[k].y=y; t=feet[k].go; }
+    x+=margin; if(x<40||x>=dlx_w-40||y>=760)continue; w=clamp(w*3/5,10,60); used(x-w-26,y-16,x+w+26,y+18); ripple(x,y-5,w+(t?step%8:3),0); if(t)for(int j=0;j<5;j++){ int a=x+((step*7+j*37)%(2*w+1))-w,b=y-6-((step*3+j*5)%9); if(a>1&&a<dlx_w-2&&b>0)buffer[b*1920+a]=buffer[b*1920+a+1]=0xeaffff; } }
   for(int i=0;i<NS;i++){
     Visitor *v=slots+i;
     if(!v->id)continue;
@@ -923,7 +929,7 @@ static void layer(void){
       used(fx-48,fy-64,fx+48,fy); dlx_flushgdi();dlx_fish_icon(buffer,1920,v->fish,fx-48,fy-64,96,64);
     }
   }
-  { int n=falling(),snow=dlx_pond_sky==SNOW; if(n)used(0,0,dlx_w,768);
+  if(0){ int n=falling(),snow=dlx_pond_sky==SNOW; if(n)used(0,0,dlx_w,768);                /* deluxe_weather.c does it now */
     extern int4 __cdecl dlx_case_rect(int4*); int4 cr[4]={0,0,0,0}; if(n)dlx_case_rect(cr);
     for(int i=0;i<n;i++){ int x,y; drop(i,step,&x,&y); if(x>=cr[0]&&x<cr[2]&&y+9>=cr[1]+16&&y<cr[3])continue; for(int j=0;j<(snow?3:10)&&y+j<dlx_h;j++)buffer[(y+j)*1920+x]=snow?0xfafaff:0xade4fb; } }
   dlx_flushgdi();

@@ -867,6 +867,8 @@ int4 __cdecl dlx_notice_click(int4 x,int4 y)
   else { fishScreen(kind==5?1:2); fishCat=0; if(kind==4&&!book.species[id].kept&&!book.species[id].mounted)fishScreen(1); fishSelected=id; }
   draw(); return 1;
 }
+/* is this thing (file name) in the case already?  sub = which one of the file it is */
+int4 __cdecl dlx_have_item(char *file,int4 *sub){ int4 *c=thecase(),i; *sub=0; if(!c)return 1; for(i=0;i<NLIST;i++){ char *e=LIST+i*0x430; if(!same(base(e+0x202),file))*sub=*(int4*)(e+0x308); } for(i=0;i<NITEMS(c);i++)if(!same(base(ITEM(c,i)+0x202),file))return 1; return 0; }
 int4 dlx_debug_take(char *file,int4 sub){ It w={.file=file,.sub=sub}; if(!take(&w))return 0; dlx_inhand=2; return 1; }
 int4 *dlx_debug_last(void){ return taken; }
 void __cdecl dlx_debug_fnote(int4 id,int4 first){ int4 i,*p; for(i=0;i<*(int4*)A(0x66aa04);i++)if((p=(int4*)dlx_pet_sprite(*(int2*)(*(int4*)A(0x66aa00)+i*0x430))))break; if(i==*(int4*)A(0x66aa04))return; dlx_finder=(char*)p+0x3696; noticeFish=id; dlx_fish_notice(id<FISH_COUNT?pond_names[id]:"Old Boot",first); dlx_finder=0; }

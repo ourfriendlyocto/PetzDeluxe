@@ -132,6 +132,14 @@ int4 __cdecl dlx_look_head(int4 sp,uint4 *px,int4 n,uint4 back)
 int4 __cdecl dlx_look_sprite(int4 sp,uint4 *px,int4 w,int4 h,int4 turn,uint4 back)
 { int4 *l,r; dlx_look_drop(); if(!(M.ballz=*(int4**)(sp+0x3080)))return 0; M.id=-7; M.live=sp; l=*(int4**)(sp+0x4b64); BallState__ctor(M.state,l+0x44f0/4); M.size=l[0x12d10/4]; M.fat=l[0x12d14/4]; r=dlx_look_draw(px,w,h,turn,back); dlx_look_drop(); return r; }
 
+/* where does it look?  The model that is open is turned until both eyes are equally near, on the side of the one who looks at it */
+static int4 front(int4 i)
+{ int4 *s=M.state,dog=*(int4*)(INFO(i)+0x310)==1,a=dog?38:27,e=dog?14:28,c=dog?52:24,best=1<<30,at=64,t,was=s[0x10]; s[5]=M.size*4; s[15]=M.fat*4;
+  for(t=0;t<256;t+=2){ int2 *v; int4 d; s[0x10]=(int1)t; v=(int2*)((int4*)XBallz__GetCartesianCoordinates(M.ballz,s))[0x151]; d=v[a*5+2]-v[e*5+2]; if(d<0)d=-d; if(v[a*5+2]+v[e*5+2]>2*v[c*5+2])d+=100000; if(d<best){best=d;at=t;} }
+  s[0x10]=was; return at; }
+/* all of it from the front, as it is saved (the phone's home screen) */
+int4 __cdecl dlx_look_front(int4 i,uint4 *px,int4 w,int4 h,uint4 back)
+{ int4 ok; dlx_look_drop(); dlx_look_saved=1; ok=dlx_look_open(i); dlx_look_saved=0; if(ok)ok=dlx_look_draw(px,w,h,front(i),back); dlx_look_drop(); return ok; }
 /* the head of pet i of the list from the front, as it is saved: n x n dots 0xAARRGGBB, see-through around it */
 int4 dlx_face_turn=0,dlx_face_tilt=0;
 int4 __cdecl dlx_look_face(int4 i,uint4 *px,int4 n)
@@ -139,9 +147,7 @@ int4 __cdecl dlx_look_face(int4 i,uint4 *px,int4 n)
   float co=1,si=0;
   static uint4 *big; int4 *s=M.state,hr[4],org[2]={0,0},k,x,y,m=n*4,q,mem=0,d[4],r[4],ok; uint1 *b; float f; dlx_look_drop(); dlx_look_saved=1; ok=dlx_look_open(i); dlx_look_saved=0; if(!ok){dlx_look_drop();return 0;}
   if(!big)big=(uint4*)sub_463ff0(m*m*4); if(!big){dlx_look_drop();return 0;}
-  /* where does it look?  Turned until both eyes are equally near, on the side of the one who looks at it */
-  { int4 dog=*(int4*)(INFO(i)+0x310)==1,a=dog?38:27,e=dog?14:28,c=dog?52:24,best=1<<30,at=64,t; s[5]=M.size*4; s[15]=M.fat*4;
-    for(t=0;t<256;t+=2){ int2 *v; int4 d; s[0x10]=(int1)t; v=(int2*)((int4*)XBallz__GetCartesianCoordinates(M.ballz,s))[0x151]; d=v[a*5+2]-v[e*5+2]; if(d<0)d=-d; if(v[a*5+2]+v[e*5+2]>2*v[c*5+2])d+=100000; if(d<best){best=d;at=t;} }
+  { int4 dog=*(int4*)(INFO(i)+0x310)==1,a=dog?38:27,e=dog?14:28,at=front(i);
     s[0x10]=(int1)(at+dlx_face_turn);
     { int2 *v=(int2*)((int4*)XBallz__GetCartesianCoordinates(M.ballz,s))[0x151]; float X=v[a*5]-v[e*5],Y=v[a*5+1]-v[e*5+1],l; if(X<0){X=-X;Y=-Y;} l=X+(Y<0?-Y:Y); if(l>1){ float q=X*X+Y*Y; for(k=0;k<9;k++)l=(l+q/l)*.5f; co=X/l;si=Y/l; if(co<.75f){co=1;si=0;} } } }
   /* nothing but the head: every other ball is left out (this copy is thrown away afterwards) */

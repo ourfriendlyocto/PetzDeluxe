@@ -50,6 +50,18 @@ static int relight(uint32_t *hp,const uint8_t *bits)
     for(x=0;x<LW*2;x++){ int i=x/2*3,j=(x&1?x/2+1:x/2-1)*3; uint32_t v=p[x],o=0; if(j<0)j=0; if(j>=LW*3)j=LW*3-3;
       for(c=0;c<3;c++){ int q=((a[i+c]*3+a[j+c])*3+b[i+c]*3+b[j+c])>>4,w=((int)((v>>c*8&255)+4)*q>>12)-4; o|=(uint32_t)(w<0?0:w>255?255:w)<<c*8; } p[x]=o; } }
   free(g); return 1; }
+/* the sea is a lot of work: the next picture of it is painted on another core while the game goes on, and is only copied when it is asked for */
+#include <pthread.h>
+enum { SEAW=1920,SEAH=280,SEAB=SEAW*3 };
+static struct { uint8_t *px; const uint8_t *land; int t,light,from,to,busy,have; pthread_t th; } sea;
+static void *sea_work(void *x){ host_sea(sea.px,sea.land,sea.t,sea.light,sea.from,sea.to); return 0; }
+static void sea_ahead(uint8_t *out,const uint8_t *land,int t,int light,int from,int to)
+{
+  static int last; int y,step=t-last; if(sea.busy){ pthread_join(sea.th,0); sea.busy=0; sea.have=1; } if(from<0)from=0; if(to>SEAW)to=SEAW; if(from>=to)return;
+  if(sea.have&&sea.t==t&&sea.land==land&&sea.light==light&&sea.from==from&&sea.to==to)for(y=0;y<SEAH;y++)memcpy(out+y*SEAB+from*3,sea.px+y*SEAB+from*3,(to-from)*3); else host_sea(out,land,t,light,from,to);
+  last=t; sea.have=0; if(!sea.px&&!(sea.px=malloc(SEAB*SEAH)))return; if(step<1||step>8)step=2;
+  sea.land=land;sea.t=t+step;sea.light=light;sea.from=from;sea.to=to; sea.busy=!pthread_create(&sea.th,0,sea_work,0);
+}
 /* a layer of its own size over the finished picture: q = out, its width, x0 y0 x1 y1 (what may change), layer, its row, its w h, place (1/65536 dots), size (1/65536), kind 0 = one color is nothing, 1 = colors already weakened by their alpha */
 static void overlay(uint8_t *g,uint32_t *q)
 { uint32_t *out=(uint32_t*)(g+q[0]),*src=(uint32_t*)(g+q[6]); int W=q[1],x0=q[2],y0=q[3],x1=q[4],y1=q[5],st=q[7],sw=q[8],sh=q[9],kind=q[13],x,y,i; double ox=(int)q[10]/65536.,oy=(int)q[11]/65536.,z=(int)q[12]/65536.; static int *ax,*fx,room; if(z<=0||sw<2||sh<2)return;
@@ -62,8 +74,9 @@ static void overlay(uint8_t *g,uint32_t *q)
       if(!kind){ if((v[0]&0xffffff)==0xff00ff&&v[0]==v[1]&&v[0]==v[2]&&v[0]==v[3])continue; for(i=0;i<4;i++)v[i]=(v[i]&0xffffff)==0xff00ff?0:v[i]|0xff000000; } else if(!(v[0]|v[1]|v[2]|v[3]))continue;
       if(v[0]==v[1]&&v[0]==v[2]&&v[0]==v[3]&&v[0]>>24==255){ o[x]=v[0]; continue; }
       w[0]=(256-u)*(256-f);w[1]=u*(256-f);w[2]=(256-u)*f;w[3]=u*f; for(i=0;i<4;i++){ c[0]+=(v[i]&255)*w[i]>>8;c[1]+=(v[i]>>8&255)*w[i]>>8;c[2]+=(v[i]>>16&255)*w[i]>>8;c[3]+=(v[i]>>24)*w[i]>>8; }
-      al=65280-c[3]; if(al<0)al=0; al=al*256/65280; { uint32_t b=o[x]; int R=(c[2]+(int)(b>>16&255)*al)>>8,G=(c[1]+(int)(b>>8&255)*al)>>8,B=(c[0]+(int)(b&255)*al)>>8; o[x]=0xff000000|(R>255?255:R)<<16|(G>255?255:G)<<8|(B>255?255:B); } } } }
+      al=65280-c[3]; if(al<0)al=0; al=al*256/65280; { uint32_t over=(uint32_t)(255-(al>255?255:al))<<24; if(over<(o[x]&0xff000000u))over=o[x]&0xff000000u; uint32_t b=o[x]; int R=(c[2]+(int)(b>>16&255)*al)>>8,G=(c[1]+(int)(b>>8&255)*al)>>8,B=(c[0]+(int)(b&255)*al)>>8; o[x]=over|(R>255?255:R)<<16|(G>255?255:G)<<8|(B>255?255:B); } } } }
 extern int plat_ask(int what);
+#include "sky.h"
 /* the same turning of points as in src/XBallz.c; sn, cs = the game's tables */
 static void rot4(int32_t *a,int y,int z,int x,int x2,const int32_t *sn,const int32_t *cs)
 { int32_t s,c,u; if(y){ u=a[0];c=cs[y];s=sn[y]; a[0]=(s*a[2]+u*c)>>8; a[2]=(a[2]*c-u*s)>>8; } if(z){ c=cs[z];s=sn[z];u=a[0]; a[0]=(s*a[1]+c*u)>>8; a[1]=(a[1]*c-s*u)>>8; }
@@ -84,7 +97,7 @@ uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
   if(what==1){ uint8_t t[256]; for(i=0;i<256;i++)t[i]=(v&1?i>>3:0)+(v&2?i>>2:0)+(v&4?i>>1:0); for(i=0;i<n;i++)p[i]=t[p[i]]; return 1; }
   if(what==4){ uint32_t *q=(uint32_t*)p; uint8_t *d=g+q[0],*z=g+q[1],*t=g+q[2]; for(i=0;i<n;i++)d[i]=t[z[i]]; return 1; }      /* every number through a table */
   if(what==2){ for(i=0;i<n;i++)v=(v^p[i])*16777619u; return v; }
-  if(what==6){ uint32_t *q=(uint32_t*)p; host_sea(g+q[0],g+q[1],(int)q[2],(int)q[3],(int)q[4],(int)q[5]); return 1; }
+  if(what==6){ uint32_t *q=(uint32_t*)p; sea_ahead(g+q[0],g+q[1],(int)q[2],(int)q[3],(int)q[4],(int)q[5]); return 1; }
   if(what==7){ uint32_t *q=(uint32_t*)p; return relight((uint32_t*)(g+q[0]),g+q[1]); }
   /* the brushes the petz are painted with, dot for dot as src/XDrawPort.c and src/Vertex4List.c do it */
 #define DOT(o,c) { const uint8_t *z=pal+(uint8_t)(c)*4; (o)[0]=z[0];(o)[1]=z[1];(o)[2]=z[2]; }
@@ -125,6 +138,8 @@ uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
   if(what==31){ uint32_t *q=(uint32_t*)p,a=q[4],k; int j=(int)q[5],at=(int)q[2]; uint32_t *o=(uint32_t*)(g+q[0]); const uint8_t *b=q[1]?g+q[1]:0; const int16_t *top=(int16_t*)(g+q[6]),*end=(int16_t*)(g+q[7]);      /* one row of water in front of a swimmer */
     for(k=0;k<q[3];k++){ int u; uint32_t w=0x6f9f9c,c=o[k]; if(j<top[k]||j>end[k])continue; u=at+(int)k; u=u<0?0:u>1919?1919:u; if(b)w=b[u*3]|b[u*3+1]<<8|b[u*3+2]<<16; o[k]=(((w&0xff00ff)*a+(c&0xff00ff)*(256-a))>>8&0xff00ff)|(((w&0xff00)*a+(c&0xff00)*(256-a))>>8&0xff00)|0xff000000u; } return 1; }
   if(what==32){ uint32_t *q=(uint32_t*)p,x,y; for(y=0;y<q[5];y++){ const uint32_t *s=(uint32_t*)(g+q[2])+y*q[3]; uint32_t *o=(uint32_t*)(g+q[0])+y*q[1]; for(x=0;x<q[4];x++)if(s[x])o[x]=s[x]|0xff000000u; } return 1; }
+  if(what==34){ uint32_t *q=(uint32_t*)p; int x,y; for(y=q[3];y<(int)q[5];y++){ uint32_t *o=(uint32_t*)(g+q[0])+(size_t)y*q[1]; for(x=q[2];x<(int)q[4];x++)o[x]&=0xffffff; } return 1; }      /* nothing lies over the weather here (so far) */
+  if(what==33){ sky_set((uint32_t*)p); return 1; }
   if(what==29){ uint32_t *q=(uint32_t*)p,k=q[6],x,y,W=q[4],H=q[5]; int st=(int)q[1]; uint8_t *d=g+q[0]; const uint32_t *s=(uint32_t*)(g+q[2]);      /* onto a 24 bit picture, last row first: dots but the key color; without dots: filled with it */
     for(y=0;y<H;y++,d-=st){ if(!q[2])for(x=0;x<W;x++){ d[x*3]=k;d[x*3+1]=k>>8;d[x*3+2]=k>>16; } else { for(x=0;x<W;x++){ uint32_t c=s[x]&0xffffff; if(c!=k){ d[x*3]=c;d[x*3+1]=c>>8;d[x*3+2]=c>>16; } } s+=q[3]; } } return 1; }
   if(what==30){ uint32_t *q=(uint32_t*)p,x,y,c; for(y=0;y<q[5];y++){ uint32_t *d=(uint32_t*)(g+q[0])+y*q[1]; const uint32_t *s=(uint32_t*)(g+q[2])+y*q[3]; for(x=0;x<q[4];x++){ uint32_t v=s[x],a=255-(v>>24),o=0,b=d[x]; if(a==255)continue; for(c=0;c<32;c+=8){ uint32_t t=(b>>c&255)*a/255+(v>>c&255); o|=(t>255?255:t)<<c; } d[x]=o; } } return 1; }      /* a picture whose colors are already multiplied, over dots */

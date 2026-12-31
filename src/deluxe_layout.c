@@ -106,6 +106,18 @@ static int4 make(Rec *r,int4 n,int4 i)                               /* Host::Lo
   Oberon__MoveAlpoToHere((int4*)A(0x66a810),t,-1); pinned(t,RRECT(p));
   return 1;
 }
+extern int4 __cdecl dlx_have_item(char*,int4*); extern int4 dlx_desk;
+/* The Kitchen put its four bowls on the floor when the game was new, and never again.  A bowl that got lost before it was in the case could not be
+   found any more, though the inventory says it is here: whatever of them is neither known nor in this room stands on the floor again. */
+void __cdecl dlx_kitchen_tick(void)
+{
+  static const char *N[4]={"Gray Dog Food Bowl","Green Cat Food Bowl","White Water Bowl","Brown Water Bowl"}; static const int4 X[4]={690,790,890,960}; static int4 *was,wait_; int4 *a=area(),*c=thecase(),i,k,j,v; char f[80];
+  if(a!=was){ was=a; wait_=60; } if(!a||!c||!wait_||--wait_||dlx_desk)return; { extern uint4 dlx_scene_hash; if(dlx_scene_hash!=0x69de81abu&&dlx_scene_hash!=0xa6d7c2cau)return; }
+  for(i=0;i<4;i++){ for(k=0;N[i][k];k++)f[k]=N[i][k]; __builtin_memcpy(f+k,".toy",5); if(dlx_have_item(f,&v))continue;
+    for(k=j=0;k<a[0x45]&&!j;k++){ int4 *t=(int4*)child(a,k); j=t&&toy(t)&&same((char*)t+0x3696,(char*)N[i]); } if(j)continue;
+    { char g[120]; int4 *t,r[4]; PF(g,(int4)"\\Resource\\Toyz\\%s",(int4)f); t=(int4*)XDownload__DLLNew(2,g,v); t=cast(t,0x6450a8); if(!t)continue; AlpoSprite__FixSessionID(t); for(k=0;k<4;k++)r[k]=t[0x50+k]; { int4 w=r[2]-r[0],h=r[3]-r[1]; if(w<8||w>300||h<8||h>200){w=70;h=44;} r[0]=X[i]-w/2;r[2]=r[0]+w;r[3]=700-(i&1)*26;r[1]=r[3]-h; }
+      T1(t,0x2c,r); T2(t,0x2d8,0,a); Oberon__MoveAlpoToHere((int4*)A(0x66a810),t,-1); pinned(t,r); dlx_note("kitchen: a bowl again",i); } }
+}
 int4 dlx_lay_missing;
 static int4 back(Lay *l)
 {
