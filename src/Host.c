@@ -504,6 +504,11 @@ extern int4 __thiscall AlpoSprite__GetAddH(int4 *this);
 extern int4 __thiscall sub_4efa00(int4 *this, int4 a1);
 extern void __cdecl PetzDelete(void *a1);
 extern int4 __stdcall sub_48ad00(int4 a1, int4 a2);
+/* DELUXE: "which petz are here?" is asked thousands of times a second with every single thing of the room.  Whatever can't be one is seen without calling anything */
+extern int4 __thiscall Match__ScreenAlpo(int4 *this, int4 *a1); extern bool __thiscall PetzMatch__Test(int4 *this, int4 *a1, int4 a2); extern bool __thiscall ManyMatch__Test(int4 *this, int4 *a1, int4 a2); extern bool __thiscall XSprite__GetShouldIBeDeleted(int4 *this); extern char dlx_never[] __asm__("_old_4b2670");
+static int4 dlx_screen(int4 *m,int4 s)
+{ int4 *v=(int4*)*m,*w; if(v[3]==(int4)Match__ScreenAlpo&&s&&m[3]!=2){ w=*(int4**)s; if(v[5]==(int4)PetzMatch__Test){ if(w[4]==(int4)dlx_never)return 0; } else if(v[5]==(int4)ManyMatch__Test&&w[26]==(int4)XSprite__GetShouldIBeDeleted)return ((char*)s)[0x1c8]?0:s; }
+  return ((int4(__attribute__((thiscall))*)(int4,int4))v[3])((int4)m,s); }
 extern int4 __thiscall Host__GetHostList(int4 *this, int4 *a1, int4 *a2, int4 a3);
 extern int4 __thiscall Match__ctor(int4 *this, int4 a1);
 extern void __thiscall XSmartObject__dtor(int4 *this);
@@ -1073,7 +1078,7 @@ int4 __thiscall Host__GetHostList(int4 *this, int4 *a1, int4 *a2, int4 a3)
               do {
                 piVar2 = a1;
                 iVar4 = (int4)a1 * 4;
-                iVar5 = ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*a2 + 0xc))))((int4)(a2),(int4)(*(int4 *)(this[0x44] + iVar4)));
+                iVar5 = dlx_screen(a2,(int4)(*(int4 *)(this[0x44] + iVar4)));
                 if (iVar5 != 0) {
                   iVar5 = this[0x44];
                   iVar7 = this_00[1] + 1;
@@ -1126,7 +1131,7 @@ int4 __thiscall Host__GetHostList(int4 *this, int4 *a1, int4 *a2, int4 a3)
             iVar4 = 0;
             if (0 < this[0x45]) {
               do {
-                iVar5 = ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*a2 + 0xc))))((int4)(a2),(int4)(*(int4 *)(this[0x44] + iVar4 * 4)));
+                iVar5 = dlx_screen(a2,(int4)(*(int4 *)(this[0x44] + iVar4 * 4)));
                 if (this_00[2] < this_00[1] + 1) {
                   iVar7 = sub_42e0b0(this_00,this_00[1] + 1);
                   sub_4efa00(this_00,iVar7);
@@ -1151,7 +1156,7 @@ int4 __thiscall Host__GetHostList(int4 *this, int4 *a1, int4 *a2, int4 a3)
               iVar4 = (int4)a1 * 4;
               iVar5 = *(int4 *)(this[0x44] + iVar4);
               if (iVar5 != 0) {
-                iVar5 = ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*a2 + 0xc))))((int4)(a2),(int4)(iVar5));
+                iVar5 = dlx_screen(a2,(int4)(iVar5));
                 if (iVar5 != 0) {
                   iVar5 = this[0x44];
                   sub_434070(this_00,this_00[1] + 1);
@@ -1185,7 +1190,7 @@ int4 __thiscall Host__GetHostList(int4 *this, int4 *a1, int4 *a2, int4 a3)
               return this_00[1] - iStack_4;
             }
           }
-          iVar5 = ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*a2 + 0xc))))((int4)(a2),(int4)(*(int4 *)(this[0x44] + iVar4 * 4)));
+          iVar5 = dlx_screen(a2,(int4)(*(int4 *)(this[0x44] + iVar4 * 4)));
           if (iVar5 != 0) {
             iVar5 = this[0x44];
             pxVar6 = (xunknown4 *)sub_48fae0(this_00);
@@ -1208,7 +1213,7 @@ int4 __thiscall Host__GetHostList(int4 *this, int4 *a1, int4 *a2, int4 a3)
             iVar4 = (int4)a1 * 4;
             iVar5 = *(int4 *)(this[0x44] + iVar4);
             if (iVar5 != 0) {
-              iVar5 = ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*a2 + 0xc))))((int4)(a2),(int4)(iVar5));
+              iVar5 = dlx_screen(a2,(int4)(iVar5));
               if (iVar5 != 0) {
                 iVar5 = this[0x44];
                 sub_434070(this_00,this_00[1] + 1);
@@ -1239,7 +1244,7 @@ int4 __thiscall Host__GetHostList(int4 *this, int4 *a1, int4 *a2, int4 a3)
           piVar2 = a1;
           iVar4 = (int4)a1 * 4;
           if (*(int4 *)(iVar4 + this[0x44]) != 0) {
-            iVar5 = ((int4(__attribute__((thiscall))*)(int4,int4))((int4)(*(code **)(*a2 + 0xc))))((int4)(a2),(int4)(*(int4 *)(iVar4 + this[0x44])));
+            iVar5 = dlx_screen(a2,(int4)(*(int4 *)(iVar4 + this[0x44])));
             if (iVar5 != 0) {
               iVar5 = this[0x44];
               pxVar6 = (xunknown4 *)sub_48fae0(this_00);

@@ -133,6 +133,7 @@ void __thiscall Vertex4List__CalcOffsetTable(int4 *this)
     }
     xRam0066348c = piVar1;
   }
+  { extern int4 dlx_port; extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); if (dlx_port && dlx_native(19,this,this[0xb],iRam00663488,0)) { iRam00665620 = this[0xb]; piVar1 = xRam0066348c; goto dlx_traced; } }
   iVar4 = this[0xb] + -1;
   while (-1 < iVar4) {
     iVar4 = iVar4 + -1;
@@ -200,6 +201,7 @@ void __thiscall Vertex4List__CalcOffsetTable(int4 *this)
     iStack_18 = iStack_18 + -1;
     piStack_14 = piStack_14 + -2;
   } while (-1 < iStack_18);
+dlx_traced:
   iVar4 = this[0xc];
   if (0 < iVar4) {
     iVar7 = *(int4 *)(iVar4 * 0xc + A(0x6634a4));

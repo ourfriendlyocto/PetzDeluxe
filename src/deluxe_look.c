@@ -43,10 +43,11 @@ static char *lnzname(int4 mod)
       return q; } }
   return best;
 }
+int4 dlx_look_saved;                                                  /* 1 = as it is saved, standing still, even if it is out */
 int4 __cdecl dlx_look_open(int4 i)                                    /* i = place in the list of petz; 1 = there is a model */
 {
   char path[300]; int4 li[0x10c],mod,*info,*l,age,ju,old,dog,k; char *lnz; int4 id=*(int2*)INFO(i);
-  int4 sp=dlx_pet_sprite(id);
+  int4 sp=dlx_look_saved?0:dlx_pet_sprite(id);
   if(M.id==id&&M.live==sp)return M.ballz!=0; dlx_look_drop(); M.id=id; M.live=sp;
   if(sp){                                                             /* it is out: its own model, as it looks right now */
     if(!(M.ballz=*(int4**)(sp+0x3080)))return 0; l=*(int4**)(sp+0x4b64); BallState__ctor(M.state,l+0x44f0/4); M.size=l[0x12d10/4]; M.fat=l[0x12d14/4]; return 1; }

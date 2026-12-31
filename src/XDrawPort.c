@@ -3207,6 +3207,7 @@ int4 __thiscall XDrawPort___calcInitOffset(int4 *this, int4 *a1, int4 a2)
 }
 
 /* 4657c0 */
+extern int4 dlx_port; extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*);
 extern int4 __thiscall XDrawPort___initTextureDrawing(int4 *this, int4 *a1, int4 a2, int4 *a3);
 void __thiscall XDrawPort__XFillNormalCircle(int4 *this, int4 *a1);
 #define puStack_24 (*(uint1 **)(_stk+0))
@@ -3275,6 +3276,7 @@ void __thiscall XDrawPort__XFillNormalCircle(int4 *this, int4 *a1)
   iVar12 = (((iVar12 - iVar2) + -2) * (int4)piStack_18) / 2;
   puStack_24 = (uint1 *)(iVar12 + A(0x663530));
   piStack_1c = (int2 *)(this[a1[3] * 3 + 0xb] + iVar12 * 2);
+  if (dlx_port && a1[4] == 0) { int4 q[11]={(int4)piStack_18,(int4)pxVar15,(int4)puStack_24,(int4)piStack_1c,0,0,0,uStack_4&0xff,0,0,A(0x662cd8)}; if (dlx_native(17,q,0,0,0)) return; }      /* DELUXE: the phone's own processor does it, with the same dots */
   if (a1[4] == 0) {
     if (0 < (int4)piStack_18) {
       a1 = piStack_18;
@@ -3300,6 +3302,7 @@ void __thiscall XDrawPort__XFillNormalCircle(int4 *this, int4 *a1)
     return;
   }
   iVar12 = XDrawPort___initTextureDrawing(this,a1,(int4)piStack_18,(int4 *)&uStack_4);
+  if (dlx_port) { int4 q[11]={(int4)piStack_18,(int4)pxVar15,(int4)puStack_24,(int4)piStack_1c,iVar12,uStack_4,(char)a1[6]?2:1,a1[5]&0xff,0,0,A(0x662cd8)}; if (dlx_native(17,q,0,0,0)) goto dlx_done; }
   puStack_20 = (uint1 *)(iVar12 + *piStack_1c);
   pxVar15 = pxVar15 + *piStack_1c * 3;
   if (0 < (int4)piStack_18) {
@@ -3363,6 +3366,7 @@ void __thiscall XDrawPort__XFillNormalCircle(int4 *this, int4 *a1)
       piStack_18 = (int4 *)((int4)piStack_18 + -1);
     } while (piStack_18 != (int4 *)0x0);
   }
+dlx_done:
   ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*(int4 *)a1[4] + 8))))((int4)((int4 *)a1[4]));
   return;
 }
@@ -3470,6 +3474,7 @@ void __thiscall XDrawPort__XFillEmbossCircle(int4 *this, int4 *a1)
   }
   uVar16 = *(uint1 *)(iVar11 + A(0x663388));
   iVar11 = a1[7];
+  if (dlx_port && a1[4] == 0) { int4 q[11]={(int4)piStack_18,(int4)pxVar21,(int4)puStack_24,(int4)piVar19,0,0,0,uStack_14&0xff,iVar11?1:2,uVar16,A(0x662cd8)}; if (dlx_native(17,q,0,0,0)) return; }
   if (a1[4] == 0) {
     if (iVar11 != 0) {
       if (0 < (int4)piStack_18) {
@@ -3528,6 +3533,7 @@ void __thiscall XDrawPort__XFillEmbossCircle(int4 *this, int4 *a1)
     return;
   }
   iVar12 = XDrawPort___initTextureDrawing(this,a1,(int4)piStack_18,(int4 *)&uStack_14);
+  if (dlx_port) { int4 q[11]={(int4)piStack_18,(int4)pxVar21,(int4)puStack_24,(int4)piVar19,iVar12,uStack_14,(char)a1[6]?2:1,a1[5]&0xff,iVar11?1:2,uVar16,A(0x662cd8)}; if (dlx_native(17,q,0,0,0)) goto dlx_done; }
   pxVar21 = pxVar21 + *piVar19 * 3;
   puStack_2c = (uint1 *)(iVar12 + *piVar19);
   piStack_28 = piVar19 + 1;
@@ -3700,6 +3706,7 @@ void __thiscall XDrawPort__XFillEmbossCircle(int4 *this, int4 *a1)
     ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*(int4 *)a1[4] + 8))))((int4)((int4 *)a1[4]));
     return;
   }
+dlx_done:
   ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*(int4 *)a1[4] + 8))))((int4)((int4 *)a1[4]));
   return;
 }
@@ -5821,6 +5828,7 @@ void __thiscall XDrawPort__XDrawLine_4684a0(int4 *this, int4 *a1)
 
 
   
+  if (dlx_port) { int4 q[3]={(int4)a1,(int4)this,(int4)apxStack_60}; piStack_64 = this; if (dlx_native(20,q,0,0,0)) { pxStack_30 = (xunknown1 *)a1[3]; goto dlx_corners; } }
   iVar23 = a1[3];
   piStack_64 = this;
   pxStack_8c = (xunknown1 *)0x7;
@@ -5931,6 +5939,7 @@ void __thiscall XDrawPort__XDrawLine_4684a0(int4 *this, int4 *a1)
     iVar23 = uStack_68 + -1;
     uStack_68 = iVar23;
   } while (iVar23 != 0);
+dlx_corners:
   bVar7 = Vertex4List__CalcBounds((int4 *)apxStack_60);
   if (!bVar7) {
     return;
@@ -6036,6 +6045,7 @@ code_r0x004687c0:
   piVar3 = (int4 *)a1[4];
   pxStack_7c = pxVar10;
   piVar15 = (int4 *)(iRam00663488 + -8 + (int4)pxStack_34 * 8);
+  if (dlx_port && piVar3 == (int4 *)0x0 && a1[0xe] >= -1 && a1[0xe] <= 1) { int4 q[12]={(int4)pxStack_34,iVar12,(int4)pxVar10,(int4)piVar15,0,0,0,(uint4)pxStack_88&0xff,a1[0xe]==0,(uint4)pxStack_84&0xff,uStack_68&0xff,A(0x662cd8)}; if (dlx_native(18,q,0,0,0)) goto code_r0x00468efd; }
   if (piVar3 == (int4 *)0x0) {
     iVar23 = a1[0xe];
     if (iVar23 != -1) {
@@ -6141,6 +6151,8 @@ code_r0x004687c0:
   iVar25 = ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(iVar23 + 0x10))))((int4)(piVar3));
   iVar23 = a1[0xe];
   pxStack_80 = pxStack_90 + iVar25 * (*(uint4*)((char*)&xStack_78+4)) + (int4)(xunknown1 *)xStack_78;
+  if (dlx_port && iVar23 >= -1 && iVar23 <= 1) { int4 q[12]={(int4)pxStack_34,iVar12,(int4)pxStack_7c,(int4)piVar15,(int4)pxStack_80,(int4)pxStack_94,(char)a1[6]?2:1,a1[5]&0xff,iVar23==0,(uint4)pxStack_84&0xff,uStack_68&0xff,A(0x662cd8)};
+    if (dlx_native(18,q,0,0,0)) { ((int4(__attribute__((thiscall))*)(int4))((int4)(*(code **)(*(int4 *)a1[4] + 8))))((int4)((int4 *)a1[4])); goto code_r0x00468efd; } }
   if (iVar23 == -1) {
 code_r0x00468be0:
     if (0 < (int4)pxStack_34) {

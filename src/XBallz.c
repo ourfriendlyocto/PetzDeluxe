@@ -1748,6 +1748,8 @@ int4 __thiscall XBallz__GetCartesianCoordinates(int4 *this, int4 *a1)
       iVar9 = *(int4 *)(iVar4 + 0x1b26c);
     } while ((int4)pxStack_4c < iVar9);
   }
+  extern int4 dlx_port; extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); 
+  { int4 q[10]={iVar3,this[0x54],piVar13[0x151],this[0x61]+0x74,A(0x5aaa9c),(int4)(this+0x273),(int4)(a2+0x15),*(int4 *)(this[0x61] + 0x87c),A(0x669070),A(0x669474)}; if (dlx_port && dlx_native(22,q,0,0,0)) goto dlx_turned; }
   pxStack_4c = (xunknown4 *)0x0;
   if (0 < iVar3) {
     iVar4 = 0;
@@ -1772,6 +1774,7 @@ int4 __thiscall XBallz__GetCartesianCoordinates(int4 *this, int4 *a1)
       iVar4 = iVar4 + 10;
     } while ((int4)pxStack_4c < iVar3);
   }
+dlx_turned:
   if ((char)a2[0x14] == '\0') {
     iVar4 = XBallz__CalcAfterTilt(this,a2[0x10],(int4 *)((int4)piStack_44 + 0xe));
     a2[0x13] = iVar4;
@@ -1791,6 +1794,7 @@ int4 __thiscall XBallz__GetCartesianCoordinates(int4 *this, int4 *a1)
   (*(uint1*)((char*)&a1+0)) = 0;
   a1 = (int4 *)((uint4)piVar10 & 0xffffff00);
 code_r0x00456adf:
+  { int4 q[15]={iVar3,this[0x54],piVar13[0x151],(int4)(this+0x273),iStack_24,iStack_20,iStack_1c,(char)a1=='\0'?(int4)(a2+0x29):0,(int4)(a2+0x10),a2[0xf],(int4)(this+0x62),*(int4 *)(this[0x61] + 0x323c),(int4)(piVar13+0x51),A(0x669070),A(0x669474)}; if (dlx_port && dlx_native(23,q,0,0,0)) goto dlx_placed; }
   pxStack_4c = (xunknown4 *)0x0;
   if (0 < iVar3) {
     piStack_38 = piVar13 + 0x51;
@@ -1829,10 +1833,12 @@ code_r0x00456adf:
       iVar4 = iVar4 + 10;
     } while ((int4)pxStack_4c < iVar3);
   }
+dlx_placed:
   piVar10 = piVar13 + 0x51;
   XBallz__DoDynamicBallSizeMods(this,a2,piStack_44,piVar10);
   pxStack_4c = (xunknown4 *)0x0;
   if (iVar3 < 1) goto code_r0x00456ec4;
+  { int4 q[11]={iVar3,this[0x54],piVar13[0x151],(int4)(this+0x273),this[0x61]+0x35cc,(int4)piVar10,0}; if (dlx_port && dlx_native(24,q,0,(uint4)&iStack_18,0)) goto code_r0x00456ec4; }
   iVar4 = this[0x54];
   piStack_34 = piVar10;
   piStack_38 = (int4 *)0x0;
@@ -2970,6 +2976,7 @@ void __thiscall XBallz__ZOrder(int4 *this, int4 *a1, int4 a2)
     iStack_81c = ((int4)*(int2 *)(a1[0x151] + 4 + iVar12 * 10) +
                  (int4)*(int2 *)(a1[0x151] + 4 + iVar9 * 10)) / 2;
   }
+  { extern int4 dlx_port; extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 q[4]={(int4)(this+0x2688),iVar11,a1[0x151],a2}; if (dlx_port && dlx_native(25,q,0,0,0)) goto dlx_sorted; }
   do {
     bVar6 = false;
     if (iVar11 < 2) break;
@@ -2987,6 +2994,7 @@ void __thiscall XBallz__ZOrder(int4 *this, int4 *a1, int4 a2)
       piStack_824 = (int4 *)((int4)piStack_824 + -1);
     } while (piStack_824 != (int4 *)0x0);
   } while (bVar6);
+dlx_sorted:
   iStack_820 = 0;
   xStack_810 = B8((float8)*(int4 *)(this[0x61] + 0x3230) * fRam005a9588 + fRam005a9580);
   if (0 < iVar11) {
@@ -3163,6 +3171,7 @@ void __thiscall XBallz__SetBallTextureInfo(int4 *this, int4 *a1, int4 *a2, int4 
     return;
   }
   piVar3 = (int4 *)(*a3 + a4 * 10);
+  { extern int4 dlx_port; extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); int4 q[8]={(int4)this,(int4)a2,(int4)piVar3,a4,A(0x5aaa9c),A(0x669070),A(0x669474),A(0x6631a0)}; if (dlx_port && dlx_native(21,q,0,A(0x5a7678),0)) { a1[0xc] = (int4)(this + a4 * 0xd + 0x43c); return; } }
   XIntRotation__SetToIdentity(aiStack_24);
   XBallz__RotateBallPoint(this,aiStack_24,a2,a4,piVar3);
   XBallz__RotateBallPoint(this,aiStack_24 + 3,a2,a4,piVar3);

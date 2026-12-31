@@ -81,6 +81,21 @@ final class Widgets {
         return big <= most ? b : Bitmap.createScaledBitmap(b, Math.max(1, b.getWidth() * most / big), Math.max(1, b.getHeight() * most / big), true);
     }
 
+    /** a pet as the game drew it: width, height, dots */
+    static Bitmap portrait(Context c, Pet p) {
+        File f = new File(folder(c), p.key + ".pic");
+        long n = f.length();
+        if (n < 12 || n > 4000000) return null;
+        byte[] b = new byte[(int) n];
+        try (java.io.DataInputStream i = new java.io.DataInputStream(new FileInputStream(f))) { i.readFully(b); } catch (IOException e) { return null; }
+        java.nio.IntBuffer d = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+        int w = d.get(), h = d.get();
+        if (w < 1 || h < 1 || w > 1000 || h > 1000 || w * h != d.remaining()) return null;
+        int[] px = new int[w * h];
+        d.get(px);
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
+    }
+
     /** a tap on it: into the game */
     static PendingIntent play(Context c) {
         Intent i = new Intent(c, Main.class).setAction(Intent.ACTION_MAIN).putExtra("play", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 
-import java.io.File;
 import java.util.List;
 
 /** Home screen: one of your petz, how it is doing and when you last played with it. */
@@ -47,7 +46,7 @@ public class PetWidget extends AppWidgetProvider {
             v.setProgressBar(R.id.pet_food, 100, p.food, false);
             v.setProgressBar(R.id.pet_energy, 100, p.energy, false);
             v.setProgressBar(R.id.pet_happy, 100, 100 - p.alone, false);
-            Bitmap b = Widgets.picture(new File(Widgets.folder(c), p.key + ".png"), 512);
+            Bitmap b = Widgets.portrait(c, p);
             if (b != null) v.setImageViewBitmap(R.id.pet_picture, b); else v.setImageViewResource(R.id.pet_picture, R.drawable.paw);
             v.setContentDescription(R.id.pet_picture, p.name);
         }

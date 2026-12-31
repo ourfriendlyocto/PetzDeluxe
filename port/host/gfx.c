@@ -1,3 +1,5 @@
+#include <math.h>
+#include <stdlib.h>
 #include <stdlib.h>
 /* copying pictures, done by the machine itself: the same as dc_blit in guest/gdi.c and scale in src/deluxe_view.c, only not translated */
 #include <stdint.h>
@@ -62,6 +64,15 @@ static void overlay(uint8_t *g,uint32_t *q)
       w[0]=(256-u)*(256-f);w[1]=u*(256-f);w[2]=(256-u)*f;w[3]=u*f; for(i=0;i<4;i++){ c[0]+=(v[i]&255)*w[i]>>8;c[1]+=(v[i]>>8&255)*w[i]>>8;c[2]+=(v[i]>>16&255)*w[i]>>8;c[3]+=(v[i]>>24)*w[i]>>8; }
       al=65280-c[3]; if(al<0)al=0; al=al*256/65280; { uint32_t b=o[x]; int R=(c[2]+(int)(b>>16&255)*al)>>8,G=(c[1]+(int)(b>>8&255)*al)>>8,B=(c[0]+(int)(b&255)*al)>>8; o[x]=0xff000000|(R>255?255:R)<<16|(G>255?255:G)<<8|(B>255?255:B); } } } }
 extern int plat_ask(int what);
+/* the same turning of points as in src/XBallz.c; sn, cs = the game's tables */
+static void rot4(int32_t *a,int y,int z,int x,int x2,const int32_t *sn,const int32_t *cs)
+{ int32_t s,c,u; if(y){ u=a[0];c=cs[y];s=sn[y]; a[0]=(s*a[2]+u*c)>>8; a[2]=(a[2]*c-u*s)>>8; } if(z){ c=cs[z];s=sn[z];u=a[0]; a[0]=(s*a[1]+c*u)>>8; a[1]=(a[1]*c-s*u)>>8; }
+  if(x){ c=cs[x];s=sn[x];u=a[1]; a[1]=(c*u+s*a[2])>>8; a[2]=(c*a[2]-s*u)>>8; } if(x2){ c=cs[x2];s=sn[x2];u=a[1]; a[1]=(c*u+s*a[2])>>8; a[2]=(c*a[2]-s*u)>>8; } }
+static void rothead(int32_t *a,const int32_t *r,const int16_t *m,const int32_t *sn,const int32_t *cs)
+{ int32_t s,c,u; if(m){a[0]-=m[0];a[1]-=m[1];a[2]-=m[2];} if(r[2]){ c=cs[r[2]];s=sn[r[2]];u=a[1]; a[1]=(c*u-s*a[0])>>8; a[0]=(s*u+c*a[0])>>8; } if(r[1]){ c=cs[r[1]];s=sn[r[1]];u=a[2]; a[2]=(c*u-s*a[1])>>8; a[1]=(s*u+c*a[1])>>8; }
+  if(r[0]){ c=cs[r[0]];s=sn[r[0]];u=a[2]; a[2]=(c*u-s*a[0])>>8; a[0]=(s*u+c*a[0])>>8; } if(m){a[0]+=m[0];a[1]+=m[1];a[2]+=m[2];} }
+static int near_(double v){ int k; if(v>0){ k=(int)v; return v-k<.5?k:k+1; } if(v==0)return 0; k=(int)v; return k-v<.5?k:k-1; }
+static int part8(int32_t v){ return (v+(v>>31&255))>>8; }
 uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
 { uint32_t i;
   if(what==3)                                                           /* a packed picture with see-through parts (sub_43a970): numbers of colors, colors, or colors with soft edges */
@@ -75,6 +86,42 @@ uint32_t gfx_native(uint8_t *g,uint32_t what,uint8_t *p,uint32_t n,uint32_t v)
   if(what==2){ for(i=0;i<n;i++)v=(v^p[i])*16777619u; return v; }
   if(what==6){ uint32_t *q=(uint32_t*)p; host_sea(g+q[0],g+q[1],(int)q[2],(int)q[3],(int)q[4],(int)q[5]); return 1; }
   if(what==7){ uint32_t *q=(uint32_t*)p; return relight((uint32_t*)(g+q[0]),g+q[1]); }
+  /* the brushes the petz are painted with, dot for dot as src/XDrawPort.c and src/Vertex4List.c do it */
+#define DOT(o,c) { const uint8_t *z=pal+(uint8_t)(c)*4; (o)[0]=z[0];(o)[1]=z[1];(o)[2]=z[2]; }
+#define FUR(t) (mode==2?((t)<10?(t)+add:(t)):(t)+add)
+  if(what==17){ int32_t *q=(int32_t*)p,k; int rows=q[0],mode=q[6],edge=q[8]; uint8_t *o=g+(uint32_t)q[1],*len=g+(uint32_t)q[2],add=q[7],ec=q[9],*pal=g+(uint32_t)q[10]; int16_t *off=(int16_t*)(g+(uint32_t)q[3]); const uint8_t *t=mode?g+(uint32_t)q[4]:0;
+    for(;rows>0;rows--){ int w=*len++-(edge!=0); uint8_t *d; o+=*off*3; if(mode)t+=*off; off++; d=o; if(edge==2){ DOT(d,ec); d+=3; }
+      if(mode)for(k=0;k<w;k++,d+=3){ uint8_t v=t[k]; DOT(d,FUR(v)); } else for(k=0;k<w;k++,d+=3)DOT(d,add);
+      if(edge==1){ if(!mode)d=o+w*3; DOT(d,ec); } if(mode)t+=q[5]; } return 1; }
+  if(what==18){ int32_t *q=(int32_t*)p,k; int rows=q[0],mode=q[6],line=q[8]; uint8_t *o=g+(uint32_t)q[1],add=q[7],e0=q[9],e1=q[10],*pal=g+(uint32_t)q[11]; int32_t *tab=(int32_t*)(g+(uint32_t)q[3]); const uint8_t *t=mode?g+(uint32_t)q[4]:0;
+    for(;rows>0;rows--,tab-=2,o+=q[2],t+=mode?q[5]:0){ int a=tab[0],b=tab[1]; uint8_t *d=o+a*3; if(line){ if(b-a<2){ for(;a<=b;a++,d+=3)DOT(d,e0); continue; } DOT(d,e0); DOT(o+b*3,e1); a++;b--;d+=3; }
+      if(mode)for(k=a;k<=b;k++,d+=3){ uint8_t v=t[k]; DOT(d,FUR(v)); } else for(k=a;k<=b;k++,d+=3)DOT(d,add); } return 1; }
+  if(what==19){ int32_t *q=(int32_t*)p,*tab=(int32_t*)(g+v); int e; for(i=0;i<n;i++){ tab[i*2]=0x7fff;tab[i*2+1]=-0x8000; }
+#define MARK(x,y) { int32_t *z=tab+(y)*2; if((x)<z[0])z[0]=x; if(z[1]<(x))z[1]=x; }
+    for(e=3;e>=0;e--){ int f=e<1?3:e-1,x=q[e*2],y=q[e*2+1],X=q[f*2],Y=q[f*2+1],dx=abs(X-x)*2,dy=abs(Y-y),sx=X-x<0?-1:1,sy=Y-y<0?-1:1,r;
+      if(dy*2<dx){ r=-(dx>>1); MARK(x,y); while(x!=X){ r+=dy*2; if(r>=0){ y+=sy; r-=dx; } x+=sx; MARK(x,y); } }
+      else { r=dx-dy; MARK(x,y); while(y!=Y){ if(r>=0){ x+=sx; r-=dy*2; } y+=sy; r+=dx; MARK(x,y); } } } return 1; }
+  if(what==20){ uint32_t *q=(uint32_t*)p; int32_t *a=(int32_t*)(g+q[0]),*t=(int32_t*)(g+q[1]),*o=(int32_t*)(g+q[2]); int dx=a[7]-a[9],dy=a[10]-a[8],h=a[3]<0?0:a[3]>7?7:a[3],s1,s2,t1,t2,x0,x1,y0,y1,k; double L=sqrt((double)(int32_t)(dx*dx+dy*dy)); if(!dx&&!dy)return 0; L+=L; a[3]=h;
+    s1=near_((double)(int32_t)((a[11]-1)*dx)/L); s2=near_((double)(int32_t)((a[11]-1)*dy)/L); t1=near_((double)(int32_t)((a[12]-1)*dx)/L); t2=near_((double)(int32_t)((a[12]-1)*dy)/L);
+    o[0]=a[7]-s2;o[1]=a[8]-s1;o[2]=a[7]+s2;o[3]=a[8]+s1;o[4]=a[9]+t2;o[5]=a[10]+t1;o[6]=a[9]-t2;o[7]=a[10]-t1; o[8]=o[9]=o[10]=o[11]=0;
+    x0=h/2-t[3];x1=t[5]-t[3]+h/2-h-1;y0=-t[4];y1=t[6]-t[4]-1; for(k=0;k<8;k+=2){ o[k]=o[k]<x0?x0:o[k]>x1?x1:o[k]; o[k+1]=o[k+1]<y0?y0:o[k+1]>y1?y1:o[k+1]; } return 1; }
+  if(what==21){ uint32_t *q=(uint32_t*)p; int32_t *t=(int32_t*)(g+q[0]),*a=(int32_t*)(g+q[1]),b=q[3],*z=t+b*13,m[3][3]={{256,0,0},{0,256,0},{0,0,256}},*w=&m[0][0],*o=z+0x43e,k,u,v1,x,y,f; int8_t *e=(int8_t*)(g+q[2]); const int32_t *sn=(int32_t*)(g+q[5]),*cs=(int32_t*)(g+q[6]); double c=*(double*)(g+v)/ *(double*)(g+q[7]);
+    int head=g[q[4]+*(int32_t*)(g+(uint32_t)t[0x61]+0x74+b*4)*8]!=0&&(b<t[0x54]||t[b-t[0x54]+0x273]>0); for(k=0;k<3;k++){ rot4(m[k],e[7],e[8],e[6],0,sn,cs); if(head)rothead(m[k],a+0x15,0,sn,cs); rot4(m[k],a[16],a[18],a[17],a[19],sn,cs); }
+    x=part8(o[5]*w[3]+o[2]*w[0]+o[8]*w[6]); y=part8(w[4]*o[5]+o[2]*w[1]+o[8]*w[7]); f=part8(o[8]*w[8]+o[5]*w[5]+o[2]*w[2]);
+    u=x||f?near_(atan2(x,f)*c):0; v1=y||f?near_(atan2(y,f)*c):0; z[0x43a]=u;z[0x43b]=v1;z[0x43c]+=u;z[0x43d]+=v1; memcpy(o,w,36); return 1; }
+  if(what==22){ uint32_t *q=(uint32_t*)p; int N=q[0],nb=q[1],k; int16_t *b=(int16_t*)(g+q[2]),*mid=b+(int32_t)q[7]*5; int32_t *kind=(int32_t*)(g+q[3]),*vis=(int32_t*)(g+q[5]),*r=(int32_t*)(g+q[6]),a[3];
+    for(k=0;k<N;k++)if(g[q[4]+kind[k]*8]&&(k<nb||vis[k-nb]>0)){ int16_t *z=b+k*5; a[0]=z[0];a[1]=z[1];a[2]=z[2]; rothead(a,r,mid,(int32_t*)(g+q[8]),(int32_t*)(g+q[9])); z[0]=a[0];z[1]=a[1];z[2]=a[2]; } return 1; }
+  if(what==23){ uint32_t *q=(uint32_t*)p; int N=q[0],nb=q[1],k,r; int16_t *b=(int16_t*)(g+q[2]),*out=(int16_t*)(g+q[12]); int32_t *vis=(int32_t*)(g+q[3]),*A=q[7]?(int32_t*)(g+q[7]):0,*B=(int32_t*)(g+q[8]),*z=(int32_t*)(g+q[10]),a[3]={0},*sn=(int32_t*)(g+q[13]),*cs=(int32_t*)(g+q[14]);
+    for(k=0;k<N;k++,b+=5){ if(k<nb||vis[k-nb]>0){ int d=z[k+0x2424]+z[k]; a[0]=b[0]*(int32_t)q[4]>>8;a[1]=b[1]*(int32_t)q[5]>>8;a[2]=b[2]*(int32_t)q[6]>>8; if(A)rot4(a,A[0],A[2],A[1],A[3],sn,cs); rot4(a,B[0],B[2],B[1],B[3],sn,cs); r=(int32_t)q[9]*d>>9; if(q[11]&&r<1&&d>0)r=1; } else { a[0]=a[1]=0x5000; r=0; }
+      out[k]=r;b[0]=a[0];b[1]=a[1];b[2]=a[2]; } return 1; }
+  if(what==24){ uint32_t *q=(uint32_t*)p; int N=q[0],nb=q[1],k; int16_t *b=(int16_t*)(g+q[2]),*R=(int16_t*)(g+q[5]); int32_t *vis=(int32_t*)(g+q[3]),*o=(int32_t*)(g+v); uint8_t *off=g+q[4];
+    for(k=0;k<N;k++,b+=5)if((k<nb||vis[k-nb]>0)&&!off[k]){ int r=R[k],c; for(c=0;c<3;c++){ if(b[c]-r<o[c])o[c]=b[c]-r; if(b[c]+r>o[3+c])o[3+c]=b[c]+r; } } return 1; }
+  if(what==25){ uint32_t *q=(uint32_t*)p; int32_t *o=(int32_t*)(g+q[0]),N=q[1],lim=q[3],k,again; int16_t *b=(int16_t*)(g+q[2]); do{ again=0; if(N<2)break; for(k=0;k<N-1;k++){ int e=o[k+1]; if(lim<b[e*5+2]-b[o[k]*5+2]){ o[k+1]=o[k];o[k]=e;again=1; } } }while(again); return 1; }
+  if(what==26){ uint32_t *q=(uint32_t*)p,*big=(uint32_t*)(g+q[0]),*o=(uint32_t*)(g+q[3]); int w=q[1],h=q[2],x,y,k; for(y=0;y<h;y++)for(x=0;x<w;x++){ uint32_t r=0,G=0,b=0,a=0; for(k=0;k<4;k++){ uint32_t c=big[(y*2+(k>>1))*w*2+x*2+(k&1)]; if(c>>24)continue; r+=c>>16&255;G+=c>>8&255;b+=c&255;a++; } *o++=a?(a*255/4)<<24|(r/a)<<16|(G/a)<<8|b/a:0; } return 1; }
+  if(what==27){ HMix *m=(HMix*)p; int32_t *o=(int32_t*)(g+m->out); const uint8_t *d=g+m->from; for(i=0;i<m->n;i++){ uint32_t k; int l,r; if(m->pos>=m->end){ if(m->loop)m->pos%=m->end; else { m->play=0; m->pos=0; break; } } k=(uint32_t)(m->pos>>16);
+      if(m->bits==16){ const int16_t *z=(const int16_t*)(d+k*m->align); l=z[0]; r=m->channels>1?z[1]:l; if(m->channels==1&&k+1<m->len)l=r=l+((z[1]-l)*(int)((m->pos&0xffff)>>1)>>15); } else { const uint8_t *z=d+k*m->align; l=(z[0]-128)*256; r=m->channels>1?(z[1]-128)*256:l; }
+      o[i*2]+=l*m->left>>12; o[i*2+1]+=r*m->right>>12; m->pos+=m->step; } return 1; }
+  if(what==28){ int32_t *b=(int32_t*)p; int16_t *o=(int16_t*)(g+v); for(i=0;i<n;i++)o[i]=b[i]>32767?32767:b[i]<-32768?-32768:b[i]; return 1; }
   if(what==15){ uint32_t *q=(uint32_t*)p; memmove(g+q[0],g+q[1],n); return 1; }
   if(what==16){ memset(p,(int)v,n); return 1; }
   if(what==13){ uint32_t *q=(uint32_t*)p,x,y,W=q[3],H=q[4]; int st=(int)q[1]; uint8_t *b=g+q[0]; uint32_t *o=(uint32_t*)(g+q[2]); for(y=0;y<H;y++,b-=st)for(x=0;x<W;x++)*o++=b[x*3]|b[x*3+1]<<8|b[x*3+2]<<16|0xff000000u; return 1; }      /* 24 bit, last row first -> dots */
