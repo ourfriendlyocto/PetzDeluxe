@@ -207,20 +207,26 @@ int4 __cdecl dlx_pet_blue(int4 i){return *(char*)(PINFO(i)+0x16eec)!=0;}
 /* ---- names ---- */
 #define LW 220
 #define LH 20
-typedef struct { int4 id,w,x,y,seen,r[4]; char name[64]; unsigned char a[LW*LH],o[LW*LH]; } Label;
+typedef struct { int4 id,w,x,y,seen,r[4],gen; uint4 *face; char name[64]; unsigned char a[LW*LH],o[LW*LH]; uint4 mix[LW*LH]; } Label;
 static Label L[MAXOUT+2]; static int4 tdc; static uint4 *tpx;
+extern const uint4 *__cdecl dlx_face(int4,int4); extern void __cdecl dlx_face_put(uint4*,int4,int4,int4,int4,const uint4*); extern int4 dlx_face_gen;
+#define FW 21
 static void render(Label *l,char *s)
 {
-  int4 i,x,y,r[4]={0,0,0,0},f,o; if(!tdc)tdc=dlx_dib(LW,LH,&tpx);
+  int4 i,x,y,r[4]={0,0,0,0},f,o,in=0; const uint4 *fc=dlx_face(l->id,0); l->gen=dlx_face_gen; if(fc&&!l->face)l->face=(uint4*)sub_463ff0(LH*LH*4); if(fc&&l->face){ for(i=0;i<LH*LH;i++)l->face[i]=0; dlx_face_put(l->face,LH,1,1,LH-2,fc); in=FW;
+    for(y=0;y<LH;y++)for(x=0;x<LH;x++){ int4 m=0,dx,dy,n=y*LH+x; uint4 v=l->face[n],al=v>>24; if(al>=250)continue; for(dy=-1;dy<2;dy++)for(dx=-1;dx<2;dx++)if(x+dx>=0&&x+dx<LH&&y+dy>=0&&y+dy<LH&&(l->face[n+dy*LH+dx]&0xffffff)&&(int4)(l->face[n+dy*LH+dx]>>24)>m)m=l->face[n+dy*LH+dx]>>24; if(m<100)continue; l->face[n]=0xff000000|(v>>16&255)*al/255<<16|(v>>8&255)*al/255<<8|(v&255)*al/255; } } else if(l->face){ PetzDelete(l->face); l->face=0; } if(!tdc)tdc=dlx_dib(LW,LH,&tpx);
   for(i=0;i<63&&s[i];i++)l->name[i]=s[i]; l->name[i]=0;
   dlx_flushgdi(); for(i=0;i<LW*LH;i++)tpx[i]=0;
   f=XDrawPort__GetHFont(1,2); o=((F2)IAT(0x5a7068))(tdc,f); ((F2)IAT(0x5a708c))(tdc,1); ((F2)IAT(0x5a70a4))(tdc,0xffffff);
   ((int4(__stdcall*)(int4,int4,int4,int4,int4))IAT(0x5a75f0))(tdc,(int4)l->name,-1,(int4)r,0xc20);
-  l->w=r[2]+4>LW?LW:r[2]+4; r[0]=2;r[1]=2;r[2]=LW-2;r[3]=LH;
+  l->w=r[2]+4+in>LW?LW:r[2]+4+in; r[0]=2+in;r[1]=2;r[2]=LW-2;r[3]=LH;
   ((int4(__stdcall*)(int4,int4,int4,int4,int4))IAT(0x5a75f0))(tdc,(int4)l->name,-1,(int4)r,0x820);
   ((F2)IAT(0x5a7068))(tdc,o); ((int4(__stdcall*)(int4))IAT(0x5a70bc))(f); dlx_flushgdi();
   for(i=0;i<LW*LH;i++){l->a[i]=tpx[i]>>8&255;l->o[i]=0;}
   for(y=0;y<LH;y++)for(x=0;x<LW;x++){int4 m=0,dx,dy;for(dy=-1;dy<2;dy++)for(dx=-1;dx<2;dx++)if(x+dx>=0&&x+dx<LW&&y+dy>=0&&y+dy<LH&&l->a[(y+dy)*LW+x+dx]>m)m=l->a[(y+dy)*LW+x+dx];l->o[y*LW+x]=m;}
+  /* one picture, colors already multiplied: letters white on their dark edge, the face before them */
+  for(i=0;i<LW*LH;i++){ uint4 a=l->a[i],A=255-(255-l->o[i])*(255-a)/255; l->mix[i]=A<<24|a<<16|a<<8|a; }
+  if(l->face)for(y=0;y<LH;y++)for(x=0;x<LH;x++){ uint4 f=l->face[y*LH+x],fa=f>>24; l->mix[y*LW+x]=fa<<24|(f>>16&255)*fa/255<<16|(f>>8&255)*fa/255<<8|(f&255)*fa/255; }
 }
 static int4 same(char *a,char *b){int4 i;for(i=0;i<63;i++){if(a[i]!=b[i])return 0;if(!a[i])return 1;}return 1;}
 static void mark(Label *l){ if(l->r[2]>l->r[0])dlx_mark(l->r[0],l->r[1],l->r[2],l->r[3]); }
@@ -236,7 +242,7 @@ void __cdecl dlx_names_move(void)                                     /* before 
     for(l=0,k=0;k<MAXOUT+2;k++)if(L[k].id==id)l=&L[k];
     if(!l)for(k=0;k<MAXOUT+2;k++)if(!L[k].id&&!L[k].seen){l=&L[k];l->id=id;l->name[0]=1;l->x=x*16;l->y=y*16;break;}
     if(!l)continue; l->seen=1;
-    if(!same(l->name,(char*)p+0x3696))render(l,(char*)p+0x3696);
+    if(!same(l->name,(char*)p+0x3696)||l->gen!=dlx_face_gen){ int4 w=l->w; render(l,(char*)p+0x3696); if(l->w!=w)mark(l); }
     { int4 dx=x*16-l->x,dy=y*16-l->y; if(dx>1600||dx<-1600||dy>1600||dy<-1600){l->x=x*16;l->y=y*16;}else{int4 k=dlx_nfps>30?dlx_nfps/10:3;l->x+=dx/k;l->y+=dy/k;} }   /* follows softly */
     { int4 n[4]; n[0]=l->x/16-l->w/2;n[1]=l->y/16-LH; if(n[0]<0)n[0]=0;if(n[0]+l->w>dlx_w)n[0]=dlx_w-l->w;if(n[1]<0)n[1]=0; n[2]=n[0]+l->w;n[3]=n[1]+LH;
       if(n[0]!=l->r[0]||n[1]!=l->r[1]||n[2]!=l->r[2]){ mark(l); for(k=0;k<4;k++)l->r[k]=n[k]; mark(l); } }
@@ -248,8 +254,8 @@ void __cdecl dlx_names_draw(uint4 *px,int4 x0,int4 y0,int4 x1,int4 y1)
 {
   int4 k,x,y,c; for(k=0;k<MAXOUT+2;k++)if(L[k].id){ Label *l=&L[k]; int4 a0=l->r[0]>x0?l->r[0]:x0,b0=l->r[1]>y0?l->r[1]:y0,a1=l->r[2]<x1?l->r[2]:x1,b1=l->r[3]<y1?l->r[3]:y1;
     if(b1>dlx_h)b1=dlx_h;
-    for(y=b0;y<b1;y++)for(x=a0;x<a1;x++){ int4 n=(y-l->r[1])*LW+x-l->r[0],a=l->a[n],o=l->o[n]; uint4 *q=px+y*dlx_w+x,v=0; if(!o)continue;
-      for(c=0;c<24;c+=8){int4 b=*q>>c&255; b=b*(255-o)/255; b=b+(255-b)*a/255; v|=b<<c;} { uint4 al=*q>>24; *q=v|(al*(255-o)/255+o)<<24; } } }
+    if(a0>=a1||b0>=b1)continue; { extern int4 __cdecl dlx_native(int4,void*,int4,uint4,uint4*); uint4 *m=l->mix+(b0-l->r[1])*LW+a0-l->r[0]; int4 q[6]={(int4)(px+b0*dlx_w+a0),dlx_w,(int4)m,LW,a1-a0,b1-b0}; if(dlx_native(30,q,0,0,0))continue;
+    for(y=b0;y<b1;y++,m+=LW)for(x=a0;x<a1;x++){ uint4 v=m[x-a0],a=255-(v>>24),*q=px+y*dlx_w+x,w=0; if(a==255)continue; for(c=0;c<32;c+=8){ uint4 t=(*q>>c&255)*a/255+(v>>c&255); w|=(t>255?255:t)<<c; } *q=w; } } }
 }
 void __cdecl dlx_setnames(int4 v){dlx_names=v;CDataFile__SetInstData((int4*)A(0x6658d0),"Deluxe Names",&dlx_names,4,3);}
 

@@ -639,7 +639,10 @@ void __thiscall Sprite_Bask__Draw(int4 *this, int4 *a1, int4 *a2, int4 *a3, int4
   if (0 < iStack_138) {
     do {
       piVar8 = *(int4 **)((int4)pvStack_13c + iVar6 * 4);
-      ((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(*piVar8 + 0x70))))((int4)(piVar8),(int4)((int4)a3),(int4)(0));
+      /* DELUXE: who lies in the basket is drawn by the basket: the photo's green line, and who is left out of the photo */
+      { extern int4 __cdecl dlx_photo_way(int4*); extern void dlx_outline_on(int4); int4 way=dlx_photo_way(piVar8);
+      if(way==2){ dlx_outline_on(1); ((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(*piVar8 + 0x70))))((int4)(piVar8),(int4)((int4)a3),(int4)(0)); dlx_outline_on(0); }
+      if(way) ((int4(__attribute__((thiscall))*)(int4,int4,int4))((int4)(*(code **)(*piVar8 + 0x70))))((int4)(piVar8),(int4)((int4)a3),(int4)(0)); }
       iVar6 = iVar6 + 1;
     } while (iVar6 < iStack_138);
   }

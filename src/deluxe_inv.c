@@ -139,13 +139,13 @@ static uint4 unread[512];
 static int4 gotUnread,noticeStart,noticeCount,noticeTime;
 static char notices[16][120]; char *dlx_finder;
 static int noticeKind[16]; static int4 noticeAward[16]; static uint4 *noticeHead[16]; static int4 noticeFish=-1;
-extern int4 __cdecl dlx_look_head(int4,uint4*,int4,uint4);
+extern int4 __cdecl dlx_look_head(int4,uint4*,int4,uint4); extern const uint4 *__cdecl dlx_face(int4,int4); extern void __cdecl dlx_face_put(uint4*,int4,int4,int4,int4,const uint4*); extern int4 __cdecl dlx_face_name(const char*,int4),dlx_face_dc(int4,int4,int4,int4,int4); extern void __cdecl dlx_face_old(int4);
 /* "Callie found an Eel!"  first = 1: never seen before, -3 / -1: a toy, new / known */
 void __cdecl dlx_fish_notice(char *name,int4 first){
   if(noticeCount==16)return;
   int slot=(noticeStart+noticeCount++)%16,n=0; char *d=notices[slot],*s;
   noticeKind[slot]=first==1||first==-3?5:4; noticeAward[slot]=noticeFish; noticeFish=-1;                  /* head of the pet, its catch */
-  if(!noticeHead[slot])noticeHead[slot]=(uint4*)sub_463ff0(44*44*4); if(!dlx_finder||!dlx_look_head((int4)(dlx_finder-0x3696),noticeHead[slot],44,dlx_mix(dlx_blue,0xffffff,70)))for(int i=0;i<44*44;i++)noticeHead[slot][i]=dlx_mix(dlx_blue,0,110);
+  if(!noticeHead[slot])noticeHead[slot]=(uint4*)sub_463ff0(44*44*4); const uint4 *fc=dlx_finder?dlx_face(*(int2*)(dlx_finder-2),1):0; if(fc){ for(int i=0;i<44*44;i++)noticeHead[slot][i]=dlx_mix(dlx_blue,0xffffff,70); dlx_face_put(noticeHead[slot],44,1,1,42,fc); } else if(!dlx_finder||!dlx_look_head((int4)(dlx_finder-0x3696),noticeHead[slot],44,dlx_mix(dlx_blue,0xffffff,70)))for(int i=0;i<44*44;i++)noticeHead[slot][i]=dlx_mix(dlx_blue,0,110);
   for(s=dlx_finder&&dlx_finder[0]?dlx_finder:"Somebody";*s&&n<32;)d[n++]=*s++;
   { int l=0,c=low(name[0]),many; while(name[l])l++;
     many=l>2&&low(name[l-1])=='s'&&low(name[l-2])!='s'&&low(name[l-2])!='u'&&low(name[l-2])!='i';
@@ -259,16 +259,18 @@ static int4 unlock_tick(void){
     if(tip!=-2)tipoff(); else dlx_layer_clear(tiprect);
     fonts();
     int dc=dlx_layer(),w=260,h=54,x,y=16,o; if(!dc)return 0;
-    if(kind){ int4 q[4]={0,0,0,0}; o=((F2)IAT(0x5a7068))(dc,bold); ((F5)IAT(0x5a75f0))(dc,(int4)notices[noticeStart],-1,(int4)q,0xc20); ((F2)IAT(0x5a7068))(dc,o); w=q[2]+(kind==3?84:kind>3?64+(noticeAward[noticeStart]>=0?72:0)+16:44); if(w<(kind>=3?240:180))w=kind>=3?240:180; if(w>dlx_w-160)w=dlx_w-160; h=kind>=3?58:38; }
+    if(kind){ int4 q[4]={0,0,0,0}; o=((F2)IAT(0x5a7068))(dc,bold); ((F5)IAT(0x5a75f0))(dc,(int4)notices[noticeStart],-1,(int4)q,0xc20); ((F2)IAT(0x5a7068))(dc,o); w=q[2]+(kind==3?84:kind>3?64+(noticeAward[noticeStart]>=0?72:0)+16:44); if(kind<3&&dlx_face_name(notices[noticeStart],0)){ dlx_face(dlx_face_name(notices[noticeStart],0),1); w+=30; } if(w<(kind>=3?240:180))w=kind>=3?240:180; if(w>dlx_w-160)w=dlx_w-160; h=kind>=3?58:38; }
     x=(dlx_w-w)/2; if(x<0)return 0;
     dlx_frame(dc,x,y,w,h);
     if(kind==3){ o=((F2)IAT(0x5a7068))(dc,small); awardBox(dc,x,y,w,h); }
     if(kind>3){ o=((F2)IAT(0x5a7068))(dc,small); fishBox(dc,x,y,w,h,kind==5); }
+    if(kind==1){dlx_box(dc,x+5,y+5,x+w-5,y+h-5,dlx_line);dlx_box(dc,x+6,y+6,x+w-6,y+h-6,dlx_mix(dlx_blue,0,110));}
     if(!kind){dlx_box(dc,x+5,y+5,x+w-5,y+h-5,0x175939);dlx_box(dc,x+6,y+6,x+w-6,y+7,0x93f6ac);}   /* a catch keeps the plain blue */
     o=((F2)IAT(0x5a7068))(dc,small);
     if(!kind)text(dc,"ITEM UNLOCKED",x+10,y+8,x+w-10,y+24,0x25,0xb6ffc2);
     ((F2)IAT(0x5a7068))(dc,bold);
-    if(kind<3)text(dc,notices[noticeStart],x+9,kind?y+6:y+23,x+w-9,kind?y+h-6:y+46,0x8025,0xffffff);
+    { int4 id=kind==1?dlx_face_name(notices[noticeStart],0):0,z[4]={0,0,0,0},at; if(id){ ((F5)IAT(0x5a75f0))(dc,(int4)notices[noticeStart],-1,(int4)z,0xc20); at=x+(w-z[2]-30)/2; if(dlx_face_dc(dc,at,y+6,26,id)){ text(dc,notices[noticeStart],at+30,y+6,x+w-6,y+h-6,0x8024,0xffffff); kind=2; } } }
+    if(kind<2)text(dc,notices[noticeStart],x+9,kind?y+6:y+23,x+w-9,kind?y+h-6:y+46,0x8025,0xffffff);
     tiprect[0]=x;tiprect[1]=y;tiprect[2]=x+w;tiprect[3]=y+h;
     if(kind==5){                                                       /* NEW! hangs on the corner, hops and sways */
       static const signed char HOP[20]={0,-3,-6,-8,-9,-9,-8,-6,-3,0,0,-2,-3,-2,0,0,0,0,0,0},SWAY[16]={0,1,2,3,3,3,2,1,0,-1,-2,-3,-3,-3,-2,-1};

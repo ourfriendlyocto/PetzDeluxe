@@ -37,6 +37,9 @@ void dlx_debug_tick(void){
   else if((k=is(p,"fish"))){ extern int4 *dlx_debug_last(void); extern void __cdecl dlx_fish_picture(int4,char*); static char path[300]; int4 *t=dlx_debug_last(); p+=k; dlx_fish_picture(num(&p),path); if(t)((int4(__thiscall*)(int4*,char*,int4))VT(t,0x2ec))(t,path,0); }
   else if((k=is(p,"save"))){ extern void __cdecl dlx_autosave(void); extern int4 dlx_autosaves; dlx_autosave(); dlx_answer=dlx_autosaves; }
   else if((k=is(p,"clock"))){ p+=k; extern int4 __thiscall CDataFile__SetInstData(int4*,char*,void*,uint4,uint4); static int4 c; c=num(&p); *(int4*)(Get_ShlGlobals()+0x4fc)=c; CDataFile__SetInstData((int4*)A(0x6658d0),(char*)A(0x63b65c),&c,4,3); }   /* 0 always rain, 1 day, 2 by the clock, 3 night */
+  else if((k=is(p,"names"))){ extern void __cdecl dlx_setnames(int4); p+=k; dlx_setnames(num(&p)); }
+  else if((k=is(p,"say"))){ extern void __cdecl dlx_notice(char*); dlx_notice(p+k); }
+  else if((k=is(p,"face"))){ extern int4 dlx_face_turn; extern const uint4 *__cdecl dlx_face(int4,int4); extern void __cdecl dlx_face_forget(void); int4 n; p+=k; n=num(&p); dlx_face_turn=num(&p); dlx_face_forget(); for(k=0;k<n&&k<*(int4*)A(0x66aa04);k++)dlx_face(*(int2*)dlx_pet_info(k),1); }
   else if((k=is(p,"sky"))){ p+=k; dlx_pond_sky=num(&p); }
   else if((k=is(p,"fall"))){ int4 *a=*(int4**)A(0x66a820),*w=a?(int4*)a[0x26e]:0; p+=k; k=num(&p); dlx_answer=w?1|(w[0]!=0)<<1|(w[1]!=0)<<2:0; if(w&&k&&w[k-1]){ ((void(__thiscall*)(int4*))VT(w[k-1],0x2d8))((int4*)w[k-1]); ((char*)w)[k==1?0xd:0xc]=1; } }
   dlx_say[0]=0;

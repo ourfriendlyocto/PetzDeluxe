@@ -134,6 +134,7 @@ static void readpetz(Panel *p)
     ((int4(__cdecl*)(int4,int4,int4,int4))IAT(0x5a7324))((int4)b,(int4)f,(int4)nm,PetzInfo__GetBreedText(i)); for(j=0;j<63&&b[j];j++)t->t[j]=b[j]; t->t[j]=0; }
   petmarks(p);
 }
+extern int4 __cdecl dlx_face_dc(int4,int4,int4,int4,int4); extern int4 dlx_face_gen;
 static int4 rowh(Panel *p,int4 i){return p->it[i].sep?5:p->rowh;}
 static void place(Panel *p,int4 x,int4 y,int4 left)
 {
@@ -203,7 +204,7 @@ static void draw(Panel *p)
     else if(t->id==-24||t->id==-25){waterIcon(dc,x0+3,y+(h-24)/2,t->id==-25);box(dc,x0+p->iconw,y,x0+p->iconw+1,y+h,dlx_line);}else if(t->icon){ int4 bm[6]={0},iw=24,ih=24; ((F3)IAT(0x5a70b8))(t->icon,24,(int4)bm); if(bm[1]>0){iw=bm[1];ih=bm[2];}
       if(iw>28)iw=28; if(ih>h-2)ih=h-2;
       { int4 ix=x0+1+(p->iconw-1-iw)/2,iy=y+1+(h-1-ih)/2; if(t->tile){int4 q[4]={x0+1,y+1,x0+p->iconw,y+h};((F3)IAT(0x5a7534))(dc,(int4)q,t->tile);}else box(dc,ix,iy,ix+iw,iy+ih,0xffffff);
-        WinMenu__BitmapBlt(*(int4**)A(0x658868),(int4*)dc,ix,iy,(int4*)t->icon,0x8800c6,0,false); }
+        if(!t->pet||!dlx_face_dc(dc,x0+2,y+1,h-1<p->iconw-2?h-1:p->iconw-2,t->id))WinMenu__BitmapBlt(*(int4**)A(0x658868),(int4*)dc,ix,iy,(int4*)t->icon,0x8800c6,0,false); }
       box(dc,x0+p->iconw,y,x0+p->iconw+1,y+h,dlx_line); }
     r[0]=x0+p->iconw+8;r[1]=y+1;r[2]=x1-6;r[3]=y+h;
     if(t->t[0]){ if(!t->off){ int4 s[4]={r[0]+1,r[1]+1,r[2]+1,r[3]+1}; ((F2)IAT(0x5a70a4))(dc,cr(mix(dlx_blue,0,140))); ((F5)IAT(0x5a75f0))(dc,(int4)t->t,-1,(int4)s,0x8824); }
@@ -276,7 +277,7 @@ static int4 laychoose(int4 k,int4 i)                                   /* 1 = wa
   dlx_ui_close(); return 1;
 }
 void __cdecl dlx_ui_tick(void)                                       /* petz come and go while the list is open */
-{ int4 i,a=0,b=0; if(!np||!petlist)return; for(i=0;i<P[0].n;i++)a=a*3+P[0].it[i].on+(P[0].it[i].off!=0)*2; petmarks(&P[0]); for(i=0;i<P[0].n;i++)b=b*3+P[0].it[i].on+(P[0].it[i].off!=0)*2; if(a!=b)show();
+{ int4 i,a=0,b=0; if(!np||!petlist)return; for(i=0;i<P[0].n;i++)a=a*3+P[0].it[i].on+(P[0].it[i].off!=0)*2; petmarks(&P[0]); for(i=0;i<P[0].n;i++)b=b*3+P[0].it[i].on+(P[0].it[i].off!=0)*2; { static int4 gen; if(gen!=dlx_face_gen){gen=dlx_face_gen;a=~b;} } if(a!=b)show();
   if(look&&lookr[2]>lookr[0]){ turn+=3; if(model(lookr[0]+EDGE+1,lookr[1]+EDGE+1)){int4 r[4]={lookr[0],lookr[1],lookr[2],lookr[3]};dlx_layer_show(1,r);} } }
 static int4 downx;
 static int4 at(Panel *p,int4 x,int4 y)                               /* row under the mouse; -1 none, -2/-3 the scroll arrows */

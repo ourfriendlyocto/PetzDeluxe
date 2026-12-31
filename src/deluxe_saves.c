@@ -53,7 +53,7 @@ void __cdecl dlx_autosave(void)
   { extern void __cdecl dlx_widget_write(void); dlx_widget_write(); }
 }
 void __cdecl dlx_saves_tick(void)
-{ static int4 last,room,since; int4 now=((F0)K("GetTickCount"))(),g=Get_ShlGlobals(); { extern void __cdecl dlx_widget_tick(void); if(g&&*(int4*)A(0x66a820))dlx_widget_tick(); } if(!last){last=now|1;return;}
+{ static int4 last,room,since; int4 now=((F0)K("GetTickCount"))(),g=Get_ShlGlobals(); { extern void __cdecl dlx_widget_tick(void); if(g&&*(int4*)A(0x66a820)){ extern void __cdecl dlx_face_tick(void); dlx_widget_tick(); dlx_face_tick(); } } if(!last){last=now|1;return;}
   if(g&&!*(int4*)(g+0x550)){ if(room!=*(int4*)A(0x66a820)){ room=*(int4*)A(0x66a820); since=now|1; } else if(since&&now-since>3000){ since=0; dlx_save_items(); } }
   if(now-last<EVERY||!g||*(int4*)(g+0x550)||!*(int4*)A(0x66a820))return; last=now|1; dlx_autosave(); }
 

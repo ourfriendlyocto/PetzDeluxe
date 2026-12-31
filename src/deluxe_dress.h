@@ -41,7 +41,7 @@ static int4 off_(int4 *p,int4 k)
     mark=*(int4*)(*(int4*)(*(int4*)(p[0xc20]+0xc)+0x184)+0x3218); if(mark)*(char*)(mark+0x18+ball)=1; }   /* long pants that went off had wiped the marks of the socks under them, and those could never go off again */
 
   return Clothing__RemoveItemFromPet(*(int4**)(p[0x12d9]+0x462c),p,ball,spec); }
-static void changed(int4 *p){ ((int4(__attribute__((thiscall))*)(int4*,int4))VT(p,0x474))(p,0xf3); dlx_look_drop(); }
+static void changed(int4 *p){ ((int4(__attribute__((thiscall))*)(int4*,int4))VT(p,0x474))(p,0xf3); dlx_look_drop(); dlx_face_old(*(int2*)((char*)p+0x3694)); }
 /* all pieces of these kinds (a bit for each) or of this file */
 static int4 offAll(int4 *p,uint4 kinds,char *file){ int4 k,f,*q,n=0,again=1,guard=0; while(again&&guard++<40)for(again=0,k=0;(q=worn(p,k,&f));k++)if(file?!same(base((char*)ClothingSpec__GetToyDLLName(q+1)),base(file)):kinds>>q[1]&1)if(off_(p,k)){n++;again=1;break;} if(n)changed(p); return n; }
 static int4 wear(int4 *p,It *w)
@@ -67,7 +67,7 @@ static void dressDraw(int4 dc,uint4 back,uint4 field)
   dlx_box(dc,8,30,170,IH-8,back);
   for(i=0;i<NDC-!ccount[9];i++){ y=40+i*26; dlx_box(dc,14,y,164,y+26,i==cls?dlx_mix(dlx_blue,dlx_line,150):i==hotcat?dlx_mix(dlx_blue,dlx_line,70):dlx_blue); dlx_box(dc,14,y,164,y+1,dlx_line); dlx_box(dc,14,y,15,y+26,dlx_line);
     ((F2)IAT(0x5a7068))(dc,bold); text(dc,(char*)DCATS[i],22,y+1,150,y+26,0x24,0xffffff); ((int4(__cdecl*)(int4,int4,int4))IAT(0x5a7324))((int4)b,(int4)"%d",ccount[i]); ((F2)IAT(0x5a7068))(dc,small); text(dc,b,120,y+1,158,y+26,0x26,dlx_mix(dlx_blue,0xffffff,150)); }
-  dlx_box(dc,14,304,164,453,dlx_line); dlx_box(dc,15,305,163,328,dlx_blue); dlx_box(dc,15,329,163,452,dlx_mix(dlx_blue,0,150)); ((F2)IAT(0x5a7068))(dc,bold); text(dc,nm,38,305,140,328,0x8025,out?0xffffff:dlx_mix(dlx_blue,0xffffff,150));
+  dlx_box(dc,14,304,164,453,dlx_line); dlx_box(dc,15,305,163,328,dlx_blue); dlx_box(dc,15,329,163,452,dlx_mix(dlx_blue,0,150)); ((F2)IAT(0x5a7068))(dc,bold); { int4 z[4]={0,0,0,0},id=dressId(0); ((F5)IAT(0x5a75f0))(dc,(int4)nm,-1,(int4)z,0xc20); z[2]+=24; if(z[2]>100)z[2]=100; if(id&&dlx_face_dc(dc,89-z[2]/2,307,20,id))text(dc,nm,89-z[2]/2+24,305,140,328,0x8024,out?0xffffff:dlx_mix(dlx_blue,0xffffff,150)); else text(dc,nm,38,305,140,328,0x8025,out?0xffffff:dlx_mix(dlx_blue,0xffffff,150)); }
   for(i=0;i<5;i++){ dlx_box(dc,22+i,316-i,23+i,317+i,0xffffff); dlx_box(dc,155-i,316-i,156-i,317+i,0xffffff); }
   for(i=2;i<4;i++){ y=i==2?456:486; dlx_box(dc,14,y,164,y+26,dlx_line); dlx_box(dc,15,y+1,163,y+25,hotBtn==i?dlx_mix(dlx_blue,dlx_line,90):dlx_blue); text(dc,i==2?"Take Everything Off":"Surprise Me",15,y+1,163,y+25,0x25,out?0xffffff:dlx_mix(dlx_blue,0xffffff,90)); }
   dlx_box(dc,GX,GY,GX+COLS*CW+1,GY+ROWS*CH+1,field); dlx_box(dc,BX,GY,BX+12,GY+ROWS*CH,back); ((F2)IAT(0x5a7068))(dc,small);

@@ -65,7 +65,11 @@ static int4 text(int4 dc,int4 x,int4 y,const char *s,int4 n){ int4 w=0,i=0,k,T=0
 static int4 wide(const char *s,int4 n){ return text(0,0,0,s,n); }
 static int4 high(void){ int4 z[2]={0,13}; ((F4)IAT(0x5a7080))(mdc,(int4)"Xg",2,(int4)z); return z[1]; }
 static int4 cx0,cx1,cy0,cy1;
-static void say(int4 dc,const char *s,int4 n,int4 x0,int4 y0,int4 x1,int4 y1,int4 how,uint4 c){ int4 r[4]={x0,y0,x1,y1}; ((F2)IAT(0x5a708c))(dc,1); ((F2)IAT(0x5a70a4))(dc,cr(c)); ((F5)IAT(0x5a75f0))(dc,(int4)s,n,(int4)r,how); }
+/* a line that is just the name of a pet: its face comes first */
+extern int4 __cdecl dlx_face_name(const char*,int4); extern int4 __cdecl dlx_face_dc(int4,int4,int4,int4,int4); extern const uint4 *__cdecl dlx_face(int4,int4); extern int4 dlx_face_gen; extern void __cdecl dlx_face_tick(void);
+static void say(int4 dc,const char *s,int4 n,int4 x0,int4 y0,int4 x1,int4 y1,int4 how,uint4 c){ int4 r[4]={x0,y0,x1,y1};
+  { int4 id=dlx_face_name(s,1),f=y1-y0,tall=f; if(id&&f>=11){ if(f>20)f=20; if(how&3){ int4 q[4]={0,0,0,0}; ((F5)IAT(0x5a75f0))(dc,(int4)s,n,(int4)q,0xc20); q[2]+=f+4; if(q[2]<=x1-x0){ int4 at=(how&3)==1?x0+(x1-x0-q[2])/2:x1-q[2]; if(dlx_face_dc(dc,at,how&4?y0+(tall-f)/2:y0,f,id)){ r[0]=at+f+4; how&=~3; } } } else if(x1-x0>f+20&&dlx_face_dc(dc,x0,how&4?y0+(tall-f)/2:y0,f,id))r[0]+=f+4; } }
+  ((F2)IAT(0x5a708c))(dc,1); ((F2)IAT(0x5a70a4))(dc,cr(c)); ((F5)IAT(0x5a75f0))(dc,(int4)s,n,(int4)r,how); }
 #define BACK dlx_mix(dlx_blue,0,64)
 #define FIELD dlx_mix(dlx_blue,0,168)
 #define DIM dlx_mix(dlx_blue,0xffffff,90)
@@ -375,6 +379,7 @@ static void paintall(void)
 static void drain(void){ int4 i,n=qn; static struct { int4 h,m,a,b; } c[64]; for(i=0;i<n;i++){ c[i].h=que[i].h;c[i].m=que[i].m;c[i].a=que[i].a;c[i].b=que[i].b; } qn=0; for(i=0;i<n;i++)if(is(c[i].h))send(c[i].h,c[i].m,c[i].a,c[i].b); }
 void __cdecl dlx_dlg_tick(void)                                        /* every 50 ms and after every message */
 { static int4 blink,lastborn,lastfile; extern void __cdecl dlx_file_tick(void); lastpump=now(); if(!ntop)return; if(now()-lastfile>=50||now()<lastfile){ dlx_file_tick(); lastfile=now(); if(!ntop)return; } if(qn)drain(); { int4 i; for(i=0;i<ntop;i++)if(P(tops[i])->born&&now()-lastborn>400){ lastborn=now(); if(now()-P(tops[i])->born>4000)P(tops[i])->born=0; P(tops[i])->dirty=1; } }     /* the editor has its picture only after making the page */
+   { static int4 gen; if(gen!=dlx_face_gen){ int4 k; gen=dlx_face_gen; for(k=0;k<ntop;k++)dirt(tops[k]); } }
    if(focus&&is(focus)&&(P(focus)->cls==EDIT||P(focus)->cls==COMBO)&&blink!=(now()/500&1)){ blink=now()/500&1; dirt(focus); } paintall(); }
 /* ---- mouse and keys; x,y on the layer.  1 = used up ---- */
 static int4 under(int4 d,int4 x,int4 y,int4 *lx,int4 *ly)              /* the control at a place of the client area */

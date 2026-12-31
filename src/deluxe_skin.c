@@ -60,11 +60,12 @@ static void paintbutton(int4 w,int4 dc)
     int4 y=(r[3]-13)/2,k=SM(w,0xf0,0,0),i,q[4]={18,0,r[2],r[3]},m=st&0x2000,down=s&4; uint4 in=down?mix(dlx_blue,dlx_line,120):on?FIELD:BACK;
     static const char c[13]={4,2,1,1,0,0,0,0,0,1,1,2,4}; if(m){int4 z[4]={0,0,r[2]-18,0};((F5)IAT(0x5a75f0))(dc,(int4)t,-1,(int4)z,0x410);q[1]=(r[3]-z[3])/2;if(q[1]<0)q[1]=0;}
     box(dc,0,0,r[2],r[3],BACK);
+    { extern int4 __cdecl dlx_face_name(const char*,int4); extern int4 __cdecl dlx_face_dc(int4,int4,int4,int4,int4); int4 id=dlx_face_name(t,1),f=r[3]<22?r[3]:22; if(id&&dlx_face_dc(dc,17,(r[3]-f)/2,f,id))q[0]=17+f+4; }
     if(ty==4||ty==9){ for(i=0;i<13;i++)box(dc,c[i],y+i,13-c[i],y+i+1,on?0xffffff:mix(dlx_blue,0xffffff,90)); for(i=1;i<12;i++)box(dc,c[i]+1+(i==1||i==11),y+i,12-c[i]-(i==1||i==11),y+i+1,in);
       if(k==1)for(i=4;i<9;i++)box(dc,i==4||i==8?5:4,y+i,i==4||i==8?8:9,y+i+1,0x90ff60); }
     else { box(dc,0,y,13,y+13,on?0xffffff:mix(dlx_blue,0xffffff,90)); box(dc,1,y+1,12,y+12,in); if(k)for(i=0;i<8;i++){int4 v=i<3?y+5+i:y+9-(i-1);box(dc,3+i-1,v,4+i-1,v+3,k==2?0x90a0b0:0x90ff60);} }
     words(dc,t,q,m?0x10:0x24,on?0xffffff:mix(dlx_blue,0xffffff,90),0);
-    if((s&8)&&t[0]){int4 z[4]={18,0,18,0};((F5)IAT(0x5a75f0))(dc,(int4)t,-1,(int4)z,m?0x400:0x420); if(!m)box(dc,18,(r[3]+z[3])/2,z[2],(r[3]+z[3])/2+1,dlx_line);}
+    if((s&8)&&t[0]){int4 z[4]={q[0],0,q[0],0};((F5)IAT(0x5a75f0))(dc,(int4)t,-1,(int4)z,m?0x400:0x420); if(!m)box(dc,q[0],(r[3]+z[3])/2,z[2],(r[3]+z[3])/2+1,dlx_line);}
   }
   if(f)((F2)IAT(0x5a7068))(dc,o);
 }
@@ -96,6 +97,7 @@ static void border(int4 w)
   if(TOP==8){((F2)IAT(0x5a7600))(w,dc);return;}
   t[0]=0;g_text(w,(int4)t,199); if(!titlefont)titlefont=XDrawPort__GetHFont(1,2); o=((F2)IAT(0x5a7068))(dc,titlefont); ((F2)IAT(0x5a708c))(dc,1);
   bright=((dlx_shell>>16&255)*3+(dlx_shell>>8&255)*6+(dlx_shell&255))/10; q[0]=13;q[1]=1;q[2]=W-34;q[3]=TOP;
+  { extern int4 __cdecl dlx_face_name(const char*,int4); extern int4 __cdecl dlx_face_dc(int4,int4,int4,int4,int4); int4 id=dlx_face_name(t,0); if(id&&dlx_face_dc(dc,9,(TOP-22)/2+1,22,id))q[0]=35; }
   ((F2)IAT(0x5a70a4))(dc,bright>120?cr(0x402808):0xffffff); ((F5)IAT(0x5a75f0))(dc,(int4)t,-1,(int4)q,0x8824);
   if(GWL(w,-16)&0x80000){ int4 x=W-28,y=8; box(dc,x,y,x+17,y+15,dlx_line);box(dc,x+1,y+1,x+17,y+15,dlx_blue); for(i=0;i<7;i++){box(dc,x+5+i,y+4+i,x+7+i,y+5+i,0xffffff);box(dc,x+11-i,y+4+i,x+13-i,y+5+i,0xffffff);} }
   ((F2)IAT(0x5a7068))(dc,o); ((F2)IAT(0x5a7600))(w,dc);
